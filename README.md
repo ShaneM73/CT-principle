@@ -2,6 +2,8 @@
 
 An interactive, single-page teaching app on the principles of computed tomography (CT). It runs entirely in the browser — no build step, no server.
 
+### ▶ [Launch the app](https://shanem73.github.io/CT-principle/)
+
 ## What's inside
 
 1. **3D CT scanner** (Three.js) — a see-through model you can orbit, fade and explode. Click any of 17 components (X-ray tube with rotating anode, collimator, bow-tie filter, fan beam, detector array, anti-scatter grid, DAS, HV generator, heat exchanger, rotor, slip ring, stator, drive motor, table, patient anatomy, positioning lasers) for its role, physics and equation. Axial and helical scan modes show the beam, table motion, the helical trajectory and a live detector readout / sinogram.
@@ -20,7 +22,7 @@ All equations are typeset with KaTeX, and each symbol is explained.
 
 Open `index.html` in a modern browser (internet access is needed to load Three.js, KaTeX and fonts from CDNs).
 
-To publish with GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
+It is published with GitHub Pages at <https://shanem73.github.io/CT-principle/>.
 
 ## Notes
 
