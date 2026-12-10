@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CT imaging, inside out</title>
+<meta name="claude:search" content="An interactive teaching app on how computed tomography (CT) works. Explore a see-through 3D model of a CT scanner and click its parts, then follow live demos of X-ray attenuation, projections and sinograms, back-projection, the Fourier slice theorem, ramp filters, Hounsfield units with windowing, and helical pitch. Equations are typeset in LaTeX with every symbol explained, ending with a short quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: clinical teaching lab — precise, calm, every figure working.
+   IDEA: a CT console: the scanner room above, the reconstruction workstation below.
+   PICTURE: a see-through 3D gantry you can spin, explode and click; grayscale slices beneath.
+   COLOUR and TYPE: white paper + ink, X-ray cyan accent, warm signal orange for "measured"; Space Grotesk + Inter.
+   LAYOUT: dark scanner-room band first, then numbered-by-heading lessons with figure beside controls. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1013);--ink:light-dark(#101418,#e7ecef);--mut:light-dark(#56616a,#9aa6ae);--line:light-dark(#dde3e6,#263139);--panel:light-dark(#f2f5f6,#151b20);--acc:light-dark(#0083ab,#3cc6ee);--acc2:light-dark(#d9481f,#ff7a52);--room:#0a0d10}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .5em}
+h2{font-size:clamp(28px,3.6vw,42px)}h3{font-size:20px;margin-top:1.4em}
+p{max-width:70ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--mut)}
+.eq{background:var(--panel);border-radius:10px;padding:14px 18px;overflow-x:auto;margin:14px 0}
+.sym{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:10px 0 18px;font-size:15px}
+.sym dt{text-align:right}.sym dd{margin:0;color:var(--mut)}
+.wid{display:grid;gap:16px;margin:18px 0}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.cap{font-size:13.5px;color:var(--mut);margin:6px 0 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:15px}
+input[type=range]{accent-color:var(--acc);width:170px;height:32px}
+select,.btn{font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.on,.btn:active{background:var(--acc);color:#fff;border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.imgc{width:100%;aspect-ratio:1;display:block;background:#000;border-radius:8px}
+.plot{width:100%;height:220px;display:block}
+.note{font-size:13.5px;color:var(--mut)}
+.callout{border-left:3px solid var(--acc);padding:4px 0 4px 14px;margin:16px 0}
+.kv{font-variant-numeric:tabular-nums;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);max-width:1340px;margin:0 auto;scrollbar-width:none}
+.nav a{flex:none;color:var(--mut);text-decoration:none;font-size:14.5px;padding:8px 12px;border-radius:8px}
+.nav a:hover{background:var(--panel);color:var(--ink)}
+.nav b{flex:none;font-family:"Space Grotesk";padding:8px 12px 8px 0}
+</style>
+<header class="top"><nav class="nav"><b>CT, inside out</b><a href="#scanner">Scanner</a><a href="#attenuation">Attenuation</a><a href="#projection">Projections</a><a href="#recon">Back-projection</a><a href="#fourier">Fourier slice</a><a href="#filter">Ramp filter</a><a href="#hu">Hounsfield &amp; windows</a><a href="#helical">Helical</a><a href="#quiz">Quiz</a></nav></header>
+
+<style>
+#scanner{background:var(--room);color:#e8eef2}
+#scanner .lead{color:#9fb0bb}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media(max-width:960px){.sc{grid-template-columns:minmax(0,1fr)}}
+.v3w{position:relative;height:clamp(420px,68vh,760px);border-radius:14px;overflow:hidden;background:#0b0f13;border:1px solid #1f2a33}
+.v3w canvas{display:block;width:100%;height:100%;cursor:grab}
+#v3dmsg{position:absolute;inset:0;display:grid;place-items:center;color:#9fb0bb;font-size:15px;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;font-size:12.5px;padding:3px 8px;border-radius:6px;background:rgba(10,14,18,.78);color:#e6f6ff;border:1px solid rgba(60,198,238,.45);white-space:nowrap;cursor:pointer;transform:translate(-50%,-130%);user-select:none}
+.lbl.sel{background:#3cc6ee;color:#041015}
+.lbl::after{content:"";position:absolute;left:50%;bottom:-7px;width:1px;height:7px;background:rgba(60,198,238,.7)}
+.tb{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:12px;font-size:14.5px;color:#c4d1d9}
+.tb label{display:flex;gap:8px;align-items:center}
+#scanner select,#scanner .btn{background:#141b21;color:#e8eef2;border-color:#2a3741}
+#scanner .btn.on{background:#3cc6ee;color:#041015;border-color:#3cc6ee}
+#scanner input[type=range]{accent-color:#3cc6ee;width:130px}
+.pnl{display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13.5px;padding:6px 10px;min-height:34px;border-radius:7px;border:1px solid #2a3741;background:#121920;color:#c9d6de;cursor:pointer}
+.chip.sel{background:#3cc6ee;color:#041015;border-color:#3cc6ee}
+.info{background:#121920;border:1px solid #23303a;border-radius:12px;padding:14px 16px}
+.info h3{margin:0 0 6px;font-size:20px;color:#fff}
+.info p{font-size:14.5px;color:#b8c6cf;margin:0 0 8px}
+.info .eq{background:#0b1116;color:#e8eef2;padding:8px 10px;margin:8px 0 4px;font-size:14px}
+.info .sym{font-size:13px}.info .sym dd{color:#93a4ae}
+.ro{background:#121920;border:1px solid #23303a;border-radius:12px;padding:12px}
+.ro canvas{width:100%;display:block}
+.ro .h{font-size:13px;color:#93a4ae;margin:0 0 6px}
+</style>
+<section id="scanner" class="band"><div class="in">
+<h1 style="font-size:clamp(34px,5vw,52px)">A CT scanner measures shadows from every angle, then solves for the slice</h1>
+<p class="lead">Spin, zoom and look through the gantry. Click any part — or a name below — to see what it does and the physics behind it. Press <b>Helical</b> to start a scan and watch the detector readout build a sinogram.</p>
+<div class="sc">
+ <div>
+  <div class="v3w" id="v3d"><div id="v3dmsg">Loading 3D scanner…</div></div>
+  <div class="tb">
+   <span>Scan: <button class="btn" data-scan="off">Off</button> <button class="btn" data-scan="axial">Axial</button> <button class="btn" data-scan="helical">Helical</button></span>
+   <label>Cover <input type="range" id="s-op" min="0" max="1" step=".01" value=".18"></label>
+   <label>Explode <input type="range" id="s-ex" min="0" max="1" step=".01" value="0"></label>
+   <label>Speed <input type="range" id="s-sp" min=".1" max="1.5" step=".05" value=".5"></label>
+   <label>Pitch <input type="range" id="s-pi" min=".5" max="2" step=".05" value="1"> <span id="s-piv" class="kv">1.00</span></label>
+   <label><input type="checkbox" id="s-lb" checked> Labels</label>
+   <label><input type="checkbox" id="s-sk" checked> See-through skin</label>
+   <label><input type="checkbox" id="s-lz"> Lasers</label>
+   <span>View: <select id="s-cam"><option value="over">Overview</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option><option value="inside">Inside the bore</option></select></span>
+  </div>
+ </div>
+ <aside class="pnl">
+  <div class="chips" id="chips"></div>
+  <div class="info" id="info"><h3>Pick a component</h3><p>Every part on the rotating frame turns together: the X-ray tube on one side, the curved detector opposite. Fade the cover to see them.</p></div>
+  <div class="ro"><p class="h">Detector readout at current gantry angle (projection p)</p><canvas id="ro-p" style="height:90px"></canvas><p class="h" style="margin-top:8px">Sinogram being acquired (angle → right)</p><canvas id="ro-s" width="360" height="128" style="image-rendering:pixelated;aspect-ratio:360/128;background:#000;border-radius:6px"></canvas></div>
+ </aside>
+</div>
+<p class="note" style="color:#7f909b">Schematic model at roughly real scale (bore 74 cm, 53 cm field of view); rotation is slowed for viewing — clinical scanners turn 3–4 times per second.</p>
+</div></section>
+
+<section id="attenuation" class="band"><div class="in">
+<h2>Every ray loses photons exponentially — and the log turns that into a sum</h2>
+<p>An X-ray beam crossing tissue loses photons to photoelectric absorption and Compton scatter. Over a tiny step <span>\(ds\)</span> each photon is removed with probability <span>\(\mu\,ds\)</span>, so intensity falls exponentially — the <b>Beer–Lambert law</b>.</p>
+<div class="eq">$$I = I_0\,e^{-\mu x}\qquad\Longrightarrow\qquad I = I_0\exp\!\Big(-\sum_i \mu_i\,\Delta x_i\Big)\qquad\Longrightarrow\qquad I = I_0\exp\!\Big(-\int_L \mu(s)\,ds\Big)$$</div>
+<dl class="sym"><dt>\(I_0\)</dt><dd>photons entering (unattenuated intensity, measured in an air calibration scan)</dd><dt>\(I\)</dt><dd>photons reaching the detector</dd><dt>\(\mu\)</dt><dd>linear attenuation coefficient of the material, in cm<sup>−1</sup> (probability of interaction per cm)</dd><dt>\(x,\ \Delta x_i\)</dt><dd>thickness of a uniform material / of the <i>i</i>-th layer, in cm</dd><dt>\(L,\ s\)</dt><dd>the straight ray path from source to detector, and arc-length position along it</dd></dl>
+<div class="wid card">
+ <canvas id="bl-c" class="plot" style="height:230px"></canvas>
+ <div class="ctl" id="bl-ctl"></div>
+ <canvas id="bl-p" class="plot" style="height:200px"></canvas>
+ <p class="cap">Each dot is a photon. Dots that interact flash orange and disappear. Lower plot: the transmitted fraction <span>\(I/I_0\)</span> (cyan, curves) and its negative log (orange, straight segments whose slopes are the μ of each layer). Counted transmission converges to the formula.</p>
+ <div class="ctl" style="font-size:15px"><span>Emitted <b class="kv" id="bl-n">0</b></span><span>Transmitted <b class="kv" id="bl-t">0</b></span><span>Measured \(I/I_0\) <b class="kv" id="bl-m">–</b></span><span>Predicted <b class="kv" id="bl-e">–</b></span><span>\(p=\sum\mu_i\Delta x_i\) <b class="kv" id="bl-pv">–</b></span><button class="btn" id="bl-r">Reset count</button></div>
+</div>
+<h3>Why μ depends on the X-ray energy and on what the tissue is made of</h3>
+<div class="eq">$$\mu(E)=\underbrace{\mu_{\text{photo}}(E)}_{\propto\,\rho\,Z^{3}/E^{3}}+\underbrace{\mu_{\text{Compton}}(E)}_{\propto\,\rho_e}+\mu_{\text{Rayleigh}}(E)$$</div>
+<dl class="sym"><dt>\(E\)</dt><dd>photon energy (keV); a CT tube emits a spectrum up to the tube voltage, effective energy ≈ 60–75 keV</dd><dt>\(Z\)</dt><dd>effective atomic number (soft tissue ≈ 7.4, bone ≈ 13, iodine 53)</dd><dt>\(\rho,\ \rho_e\)</dt><dd>mass density and electron density</dd></dl>
+<p>Photoelectric absorption dominates at low energy and in high-Z material — that is why bone and iodine contrast stand out, and why the bone line in the energy slider above falls much faster than water. Above ~30 keV in soft tissue, Compton scatter (proportional to electron density) dominates. Measuring a polychromatic beam with these energy-dependent μ values is the root of <i>beam hardening</i> (see Back-projection).</p>
+<h3>The single most important step: take the log</h3>
+<div class="eq">$$p \;=\; -\ln\frac{I}{I_0} \;=\; \int_L \mu(s)\,ds$$</div>
+<dl class="sym"><dt>\(p\)</dt><dd>the <b>projection value</b> (also called a <i>line integral</i> or <i>ray sum</i>) — dimensionless, it is what the scanner actually reconstructs from</dd></dl>
+<p class="callout">The detector measures a <i>product</i> of exponentials; the log converts it into a <i>sum</i> of μ along the ray. Reconstruction is then a linear problem: find the map μ(x,y) whose line integrals match all measured p.</p>
+</div></section>
+
+<section id="projection" class="band" style="background:var(--panel)"><div class="in">
+<h2>A projection is one shadow; a sinogram stacks the shadows from every angle</h2>
+<p>For a slice with attenuation map <span>\(f(x,y)=\mu(x,y)\)</span>, a parallel set of rays at angle θ produces a 1-D profile. Collecting profiles over 0–180° gives the <b>Radon transform</b>, displayed as a <b>sinogram</b>.</p>
+<div class="eq">$$p(\theta,t)=\iint_{\mathbb R^2} f(x,y)\,\delta\big(x\cos\theta+y\sin\theta-t\big)\,dx\,dy$$</div>
+<dl class="sym"><dt>\(f(x,y)\)</dt><dd>the unknown image: μ at each point of the slice</dd><dt>\(\theta\)</dt><dd>projection angle — direction of the detector axis (the rays run perpendicular to it)</dd><dt>\(t\)</dt><dd>signed distance of a ray from the isocenter, i.e. position along the detector</dd><dt>\(\delta(\cdot)\)</dt><dd>Dirac delta: it keeps only points on the line \(x\cos\theta+y\sin\theta=t\), turning the area integral into a line integral</dd></dl>
+<div class="wid card" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+ <div><canvas id="pj-a" class="imgc" style="background:transparent"></canvas><p class="cap">Rays (cyan) cross the slice; the orange profile on the detector side is <span>\(p(\theta,t)\)</span>. In <b>Point objects</b> mode, click to add points.</p></div>
+ <div><canvas id="pj-b" class="plot" style="height:260px"></canvas><p class="cap">Current projection <span>\(p(\theta,t)\)</span>.</p></div>
+ <div><canvas id="pj-c" width="180" height="128" style="width:100%;aspect-ratio:180/128;display:block;border-radius:8px;background:#000"></canvas><p class="cap">Sinogram: angle θ from 0° (left) to 180° (right), detector position t vertically. The bright column is the current angle.</p></div>
+</div>
+<div class="ctl"><label>θ <input type="range" id="pj-th" min="0" max="179" value="30"> <span class="kv" id="pj-thv">30°</span></label><button class="btn" id="pj-play">Play</button><select id="pj-mode"><option value="body">Chest phantom</option><option value="pts">Point objects</option></select><button class="btn" id="pj-clr">Clear points</button></div>
+<h3>A point traces a sine wave — hence “sinogram”</h3>
+<div class="eq">$$t(\theta)=x_0\cos\theta+y_0\sin\theta=r_0\cos(\theta-\phi_0)$$</div>
+<dl class="sym"><dt>\((x_0,y_0)\)</dt><dd>position of a small object</dd><dt>\(r_0,\ \phi_0\)</dt><dd>the same position in polar form: distance from isocenter (sets the sine amplitude) and angle (sets its phase)</dd></dl>
+<p>Switch to <b>Point objects</b> and click: a point near the center traces a flat line; a point near the edge traces a tall sinusoid. A real image is a sum of points, so its sinogram is a sum of overlapping sinusoids. In a real scanner the rays fan out from one focal spot; fan-beam data are <i>rebinned</i> to parallel form with <span>\(\theta=\beta+\gamma,\ t=R_f\sin\gamma\)</span> (β: tube angle, γ: ray angle within the fan, \(R_f\): focal-spot-to-isocenter distance).</p>
+</div></section>
+
+<section id="recon" class="band"><div class="in">
+<h2>Smearing shadows back gives a blur; filtering them first gives the image</h2>
+<p><b>Back-projection</b> runs each profile back across the image along the direction it was measured, and adds all angles:</p>
+<div class="eq">$$f_{\text{BP}}(x,y)=\int_0^{\pi} p\big(\theta,\;x\cos\theta+y\sin\theta\big)\,d\theta \;=\; f(x,y) ** \frac{1}{r}$$</div>
+<dl class="sym"><dt>\(f_{\text{BP}}\)</dt><dd>simple (unfiltered) back-projection</dd><dt>\(x\cos\theta+y\sin\theta\)</dt><dd>the detector position t of the ray through pixel (x,y) at angle θ</dd><dt>\(**\)</dt><dd>2-D convolution</dd><dt>\(1/r\)</dt><dd>blur kernel; r is distance from a point — every structure gets a halo that fades as 1/r</dd></dl>
+<p><b>Filtered back-projection (FBP)</b> first convolves each projection with a ramp-shaped kernel h, which adds negative side-lobes that cancel the halo exactly:</p>
+<div class="eq">$$f(x,y)\approx\frac{\pi}{K}\sum_{k=1}^{K} q_{k}\big(x\cos\theta_k+y\sin\theta_k\big),\qquad q_k(t)=\tau\sum_{n}p(\theta_k,n\tau)\,h(t-n\tau)$$</div>
+<dl class="sym"><dt>\(K,\ \theta_k\)</dt><dd>number of projection angles (views) and the k-th angle, \(\theta_k=(k-1)\pi/K\)</dd><dt>\(q_k\)</dt><dd>filtered projection at angle \(\theta_k\)</dd><dt>\(\tau\)</dt><dd>detector sample spacing</dd><dt>\(h\)</dt><dd>discrete ramp (Ram-Lak) kernel — see the Ramp filter section</dd></dl>
+<div class="wid card" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+ <div><canvas id="rc-t" class="imgc" width="160" height="160"></canvas><p class="cap">Ground truth (chest phantom, HU)</p></div>
+ <div><canvas id="rc-s" class="imgc" style="aspect-ratio:1"></canvas><p class="cap">Measured sinogram <span>\(p(\theta,t)\)</span> (θ →)</p></div>
+ <div><canvas id="rc-r" class="imgc" width="160" height="160"></canvas><p class="cap" id="rc-cap">Reconstruction</p></div>
+ <div><canvas id="rc-p" class="plot" style="height:240px"></canvas><p class="cap">Horizontal profile through the heart row: truth (gray) vs reconstruction (cyan), HU</p></div>
+</div>
+<div class="ctl">
+ <label>Views K <select id="rc-k"><option>8</option><option>16</option><option>32</option><option>64</option><option>120</option><option selected>180</option><option>360</option></select></label>
+ <label>Arc <select id="rc-ar"><option value="180" selected>180°</option><option value="150">150°</option><option value="120">120°</option><option value="90">90°</option></select></label>
+ <label>Filter <select id="rc-f"><option value="none">None (simple BP)</option><option value="ramlak" selected>Ram-Lak (ramp)</option><option value="shepp">Shepp-Logan</option><option value="cosine">Cosine</option><option value="hann">Hann</option></select></label>
+ <label>Photons \(I_0\) <select id="rc-n"><option value="0">∞ (no noise)</option><option value="1000000">10⁶</option><option value="100000" selected>10⁵</option><option value="20000">2·10⁴</option><option value="5000">5·10³</option></select></label>
+ <label><input type="checkbox" id="rc-m"> Metal clip</label>
+ <label><input type="checkbox" id="rc-b"> Polychromatic beam</label>
+ <label>Window <select id="rc-w"><option value="400,40">Soft tissue 400/40</option><option value="1500,-600">Lung 1500/−600</option><option value="2000,400">Bone 2000/400</option><option value="100,50">Narrow 100/50</option></select></label>
+ <button class="btn" id="rc-go">Animate back-projection</button>
+</div>
+<p class="note" id="rc-st">ROI (circle) mean and noise appear here.</p>
+<h3>Try these, and see what each artifact teaches</h3>
+<ul>
+ <li><b>Filter: None</b> → the 1/r blur; edges smeared, background lifted.</li>
+ <li><b>Views 8 or 16</b> → streaks radiating from edges: angular undersampling. Rule of thumb: <span>\(K\gtrsim\frac{\pi}{2}N_t\)</span> views for <span>\(N_t\)</span> detector samples.</li>
+ <li><b>Arc 90°–150°</b> → limited-angle artifact: edges parallel to missing rays vanish. Parallel-beam needs 180°; fan-beam needs 180° + fan angle.</li>
+ <li><b>Photons 5·10³</b> → grainy noise. Each ray's noise is <span>\(\sigma_p\approx 1/\sqrt{N}\)</span> with <span>\(N=I_0e^{-p}\)</span>, so image noise <span>\(\sigma\propto 1/\sqrt{\text{dose}}\)</span>: halving noise costs 4× dose.</li>
+ <li><b>Metal clip</b> → dark/bright streaks: almost no photons pass the metal, so −ln of a tiny noisy count is wildly wrong (<i>photon starvation</i>) and FBP spreads the error along the ray.</li>
+ <li><b>Polychromatic beam</b> → <i>cupping</i>: low-energy photons are absorbed first, the beam “hardens”, and thick paths look less attenuating than they are: <span>\(p_{\text{meas}}=-\ln\!\int S(E)\,e^{-\int\mu(E,s)ds}dE\ \lt\ \int\bar\mu\,ds\)</span>, with <span>\(S(E)\)</span> the normalized spectrum. Watch the profile sag in the middle.</li>
+</ul>
+</div></section>
+
+<section id="fourier" class="band" style="background:var(--panel)"><div class="in">
+<h2>The Fourier slice theorem: each projection hands you one line of the image's spectrum</h2>
+<div class="eq">$$P_\theta(\omega)=\int_{-\infty}^{\infty}p(\theta,t)\,e^{-i2\pi\omega t}\,dt\;=\;F(\omega\cos\theta,\;\omega\sin\theta)$$</div>
+<dl class="sym"><dt>\(P_\theta(\omega)\)</dt><dd>1-D Fourier transform of the projection at angle θ</dd><dt>\(F(k_x,k_y)\)</dt><dd>2-D Fourier transform of the image \(f(x,y)\)</dd><dt>\(\omega\)</dt><dd>spatial frequency (cycles per unit length) along the detector</dd><dt>\(i\)</dt><dd>imaginary unit</dd></dl>
+<p>So the 1-D spectrum of a projection equals the 2-D spectrum of the slice along a line through the origin at the same angle. Measuring all angles fills Fourier space — and the image follows by an inverse 2-D transform. Below, the orange dots (sampled from the 2-D FFT of the image) sit on the cyan curve (the 1-D FFT of the projection).</p>
+<div class="wid card" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+ <div><canvas id="fs-a" class="imgc"></canvas><p class="cap">Image <span>\(f(x,y)\)</span>; the cyan arrow is the detector axis t at angle θ.</p></div>
+ <div><canvas id="fs-b" class="imgc"></canvas><p class="cap">Log magnitude <span>\(|F(k_x,k_y)|\)</span>; the line is the slice at θ.</p></div>
+ <div><canvas id="fs-c" class="plot" style="height:280px"></canvas><p class="cap">Log-scale magnitude vs frequency (cycles per field of view), normalized at ω = 0.</p></div>
+</div>
+<div class="ctl"><label>θ <input type="range" id="fs-th" min="0" max="179" value="20"> <span class="kv" id="fs-thv">20°</span></label><label><input type="checkbox" id="fs-pol"> Show polar sampling of</label><label><select id="fs-k"><option>8</option><option selected>16</option><option>32</option></select> views</label></div>
+<h3>Why the filter is a ramp: polar sampling is dense near the center</h3>
+<p>Turn on polar sampling: each view contributes one radial line, so samples crowd the center and thin out with radius — their density falls as <span>\(1/|\omega|\)</span>. Simple back-projection is exactly “inverse FFT of this unevenly weighted spectrum”, which over-weights low frequencies (the blur). Changing to polar coordinates in the inverse transform makes the correction explicit:</p>
+<div class="eq">$$f(x,y)=\int_0^{\pi}\!\!\int_{-\infty}^{\infty}P_\theta(\omega)\,\underbrace{|\omega|}_{\text{Jacobian}}\,e^{i2\pi\omega(x\cos\theta+y\sin\theta)}\,d\omega\,d\theta$$</div>
+<dl class="sym"><dt>\(|\omega|\)</dt><dd>Jacobian of \((k_x,k_y)\to(\omega,\theta)\): \(dk_x\,dk_y=|\omega|\,d\omega\,d\theta\) — the ramp filter</dd><dt>inner integral</dt><dd>= the filtered projection \(q_\theta(t)\) at \(t=x\cos\theta+y\sin\theta\)</dd><dt>outer integral</dt><dd>= back-projection</dd></dl>
+</div></section>
+
+<section id="filter" class="band"><div class="in">
+<h2>The ramp boosts edges; a window tames noise — resolution and noise trade off</h2>
+<div class="eq">$$H(\omega)=|\omega|\,W(\omega),\qquad h[n]=\begin{cases}\dfrac{1}{4\tau^2}, & n=0\\[4pt] 0, & n\ \text{even}\\[2pt] -\dfrac{1}{n^2\pi^2\tau^2}, & n\ \text{odd}\end{cases}$$</div>
+<dl class="sym"><dt>\(H(\omega)\)</dt><dd>reconstruction filter (“kernel”) in the frequency domain</dd><dt>\(W(\omega)\)</dt><dd>apodizing window: Ram-Lak \(W=1\); Shepp-Logan \(W=\operatorname{sinc}(\omega/2\omega_N)\); Cosine \(W=\cos(\pi\omega/2\omega_N)\); Hann \(W=\tfrac12[1+\cos(\pi\omega/\omega_N)]\)</dd><dt>\(\omega_N\)</dt><dd>Nyquist frequency \(=1/(2\tau)\), the highest frequency the detector sampling can represent</dd><dt>\(h[n]\)</dt><dd>Ram-Lak kernel in space: a positive spike with negative wings — it subtracts the neighbors' blur</dd></dl>
+<div class="wid card" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+ <div><canvas id="fl-a" class="plot"></canvas><p class="cap">Frequency response <span>\(H(\omega)\)</span> of each filter, ω in cycles/sample (Nyquist = 0.5)</p></div>
+ <div><canvas id="fl-b" class="plot"></canvas><p class="cap">Spatial kernel <span>\(h[n]\)</span> of the selected filter (normalized)</p></div>
+ <div><canvas id="fl-c" class="plot"></canvas><p class="cap">Projection at θ = 0° before (gray) and after (orange) filtering</p></div>
+</div>
+<div class="ctl" id="fl-sel"></div>
+<p>Sharp kernels (Ram-Lak, “bone/lung” kernels clinically) keep the full ramp to Nyquist — maximal spatial resolution, maximal noise, since noise power is spread evenly over frequency and the ramp amplifies the high end. Smooth kernels (Hann, “soft tissue/standard”) roll off high frequencies: less noise, softer edges. Try them in the back-projection lab with \(I_0=5\cdot10^3\).</p>
+</div></section>
+
+<section id="hu" class="band" style="background:var(--panel)"><div class="in">
+<h2>Hounsfield units put water at 0 and air at −1000; windowing picks which slice of that range you see</h2>
+<div class="eq">$$\mathrm{HU}=1000\times\frac{\mu-\mu_{\text{water}}}{\mu_{\text{water}}-\mu_{\text{air}}}\qquad\qquad g=255\cdot\operatorname{clip}\!\left(\frac{\mathrm{HU}-(L-W/2)}{W},\,0,\,1\right)$$</div>
+<dl class="sym"><dt>\(\mu,\ \mu_{\text{water}},\ \mu_{\text{air}}\)</dt><dd>reconstructed attenuation, and that of water (≈ 0.19 cm⁻¹ at 70 keV) and air (≈ 0) at the same effective energy</dd><dt>HU</dt><dd>CT number; 1 HU = 0.1 % of water's attenuation</dd><dt>\(L\)</dt><dd>window level (center), in HU</dd><dt>\(W\)</dt><dd>window width, in HU — the range mapped from black to white</dd><dt>\(g\)</dt><dd>displayed gray value (0 black … 255 white); everything below the window is black, above is white</dd></dl>
+<div class="wid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+ <div class="card"><canvas id="hu-i" class="imgc" width="160" height="160" style="cursor:crosshair"></canvas><p class="cap" id="hu-ro">Hover the image to read HU.</p><div class="ctl"><button class="btn on" id="hu-src-t">Ground truth</button><button class="btn" id="hu-src-r">Last reconstruction</button></div></div>
+ <div class="card">
+  <div class="ctl"><label>Width W <input type="range" id="hu-w" min="1" max="4000" value="400"> <span class="kv" id="hu-wv">400</span></label><label>Level L <input type="range" id="hu-l" min="-1000" max="1500" value="40"> <span class="kv" id="hu-lv">40</span></label></div>
+  <div class="ctl" id="hu-pre"></div>
+  <canvas id="hu-m" class="plot" style="height:230px"></canvas>
+  <p class="cap">Gray mapping (cyan ramp) over the HU scale, with typical tissue values. The eye separates only ~50–100 gray steps, so a narrow window is needed to see a 15-HU lesion.</p>
+ </div>
+</div>
+<table style="border-collapse:collapse;font-size:15px;margin-top:10px" class="stack">
+<thead><tr style="text-align:left;border-bottom:1px solid var(--line)"><th style="padding:6px 16px 6px 0">Tissue</th><th style="padding:6px 16px 6px 0;text-align:right">Typical HU</th><th style="padding:6px 0">In the phantom</th></tr></thead>
+<tbody id="hu-tab"></tbody></table>
+<p class="note">Phantom values are representative textbook figures, not patient data.</p>
+</div></section>
+
+<section id="helical" class="band"><div class="in">
+<h2>Helical CT: the table moves while the tube spins, and pitch sets how tightly the helix is wound</h2>
+<div class="eq">$$\text{pitch}=\frac{d}{N\cdot T}\qquad\qquad \mathrm{CTDI}_{\text{vol}}=\frac{\mathrm{CTDI}_w}{\text{pitch}}$$</div>
+<dl class="sym"><dt>\(d\)</dt><dd>table feed per 360° rotation (mm)</dd><dt>\(N\cdot T\)</dt><dd>total collimated beam width: N detector rows × row width T (e.g. 64 × 0.625 mm = 40 mm)</dd><dt>\(\mathrm{CTDI}_w\)</dt><dd>weighted CT dose index for one rotation (mGy)</dd><dt>\(\mathrm{CTDI}_{\text{vol}}\)</dt><dd>dose index for the helical scan; at fixed mA and rotation time it falls as pitch rises</dd></dl>
+<div class="card wid"><canvas id="hx-c" class="plot" style="height:260px"></canvas>
+<div class="ctl"><label>Pitch <input type="range" id="hx-p" min=".5" max="2" step=".05" value="1"> <span class="kv" id="hx-pv">1.00</span></label><span class="note" id="hx-t"></span></div>
+<p class="cap">Data coverage, unrolled: horizontal = position along the patient (units of N·T), vertical = gantry angle within each rotation. Each colored band is one rotation's beam. At pitch &gt; 1 a fixed angle sees gaps; at pitch &lt; 1 bands overlap (more dose, more redundancy). The dashed line is a slice to be reconstructed: for each angle the scanner <i>interpolates</i> between the nearest measurements (180° linear interpolation also uses the opposite ray, <span>\(\theta+\pi,\,-t\)</span>).</p></div>
+<p>Continuous rotation is only possible because of the <b>slip ring</b> (click it in the 3D model): power and data cross the rotating joint without cables. In the 3D scene, choose <b>Helical</b> and change the pitch — the orange trace is the path of the beam center relative to the patient.</p>
+</div></section>
+
+<section id="quiz" class="band" style="background:var(--panel)"><div class="in">
+<h2>Check your understanding</h2>
+<div id="qz" class="wid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"></div>
+<p class="kv" id="qz-s"></p>
+</div></section>
+
+<footer class="band note"><div class="in">Attenuation values are approximate (NIST-style, rounded) and the phantom is a simplified chest slice. Reconstructions here are computed live in your browser by parallel-beam FBP (256 detector bins, 160×160 pixels).</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const D2R=Math.PI/180;
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+function col(v){probe.style.color=`var(${v})`;return getComputedStyle(probe).color}
+function tex(s,el,disp){try{katex.render(s,el,{displayMode:!!disp,throwOnError:false})}catch(e){el.textContent=s}}
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gaussRng(seed){const r=mulberry(seed);return()=>{const u=r()||1e-9,v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}}
+
+/* ---------- phantom (additive ellipses, ΔHU), coordinates: 1 unit = 20 cm, y up ---------- */
+const MW=0.19,SC=20;
+const BODY=[
+ {n:'Fat',x:0,y:0,a:.85,b:.62,phi:0,d:900},
+ {n:'Muscle / soft tissue',x:0,y:-.01,a:.78,b:.55,phi:0,d:140},
+ {n:'Right lung',x:-.42,y:.05,a:.26,b:.38,phi:8,d:-890},
+ {n:'Left lung',x:.42,y:.05,a:.26,b:.38,phi:-8,d:-890},
+ {n:'Heart',x:-.02,y:.08,a:.13,b:.18,phi:20,d:10},
+ {n:'Vertebra',x:0,y:-.40,a:.1,b:.1,phi:0,d:660},
+ {n:'Spinal canal',x:0,y:-.38,a:.035,b:.035,phi:0,d:-680},
+ {n:'Aorta (contrast)',x:.11,y:-.22,a:.05,b:.05,phi:0,d:160},
+ {n:'Sternum',x:0,y:.5,a:.07,b:.025,phi:0,d:660},
+ {n:'Lung nodule',x:.46,y:.18,a:.035,b:.035,phi:0,d:890},
+ {n:'Low-contrast lesion',x:-.25,y:-.38,a:.05,b:.05,phi:0,d:25},
+ {n:'Rib',x:.66,y:.25,a:.025,b:.025,phi:0,d:660},{n:'Rib',x:-.66,y:.25,a:.025,b:.025,phi:0,d:660},
+ {n:'Rib',x:.62,y:-.3,a:.025,b:.025,phi:0,d:660},{n:'Rib',x:-.62,y:-.3,a:.025,b:.025,phi:0,d:660}
+];
+const METAL={n:'Metal clip',x:.25,y:-.3,a:.02,b:.02,phi:0,d:20000};
+function inside(e,x,y){const c=Math.cos(e.phi*D2R),s=Math.sin(e.phi*D2R),dx=x-e.x,dy=y-e.y,u=dx*c+dy*s,v=-dx*s+dy*c;return u*u/(e.a*e.a)+v*v/(e.b*e.b)<=1}
+function huAt(L,x,y){let h=-1000;for(const e of L)if(inside(e,x,y))h+=e.d;return h}
+function proj(L,th,t){let p=0;const ct=Math.cos(th),st=Math.sin(th);for(const e of L){const ph=e.phi*D2R,c=Math.cos(th-ph),s=Math.sin(th-ph),s2=e.a*e.a*c*c+e.b*e.b*s*s,tau=t-(e.x*ct+e.y*st);if(tau*tau<s2)p+=(e.d/1000*MW)*SC*2*e.a*e.b*Math.sqrt(s2-tau*tau)/s2}return p}
+function raster(L,N){const a=new Float32Array(N*N),px=2/N;for(let i=0;i<N;i++)for(let j=0;j<N;j++){let s=0;for(let u=0;u<2;u++)for(let v=0;v<2;v++)s+=huAt(L,-1+(j+.25+.5*v)*px,1-(i+.25+.5*u)*px);a[i*N+j]=s/4}return a}
+function tissueAt(x,y,metal){let nm='Air';for(const e of BODY)if(inside(e,x,y))nm=e.n;if(metal&&inside(METAL,x,y))nm=METAL.n;return nm}
+
+/* ---------- FFT ---------- */
+function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inv?1:-1),wr=Math.cos(ang),wi=Math.sin(ang),h=len>>1;for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const a=i+k,b=a+h,xr=re[b]*cr-im[b]*ci,xi=re[b]*ci+im[b]*cr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+ if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+
+/* ---------- filters & FBP ---------- */
+const ND=256,PAD=512,DT=2/ND,NI=160;
+const WIN={ramlak:f=>1,shepp:f=>f===0?1:Math.sin(Math.PI*f/2)/(Math.PI*f/2),cosine:f=>Math.cos(Math.PI*f/2),hann:f=>.5*(1+Math.cos(Math.PI*f))};
+const FNAME={ramlak:'Ram-Lak',shepp:'Shepp-Logan',cosine:'Cosine',hann:'Hann'};
+const fcache={};
+function filterH(name){if(fcache[name])return fcache[name];const re=new Float64Array(PAD),im=new Float64Array(PAD);re[0]=1/(4*DT*DT);for(let n=1;n<PAD/2;n++)if(n%2){const v=-1/(n*n*Math.PI*Math.PI*DT*DT);re[n]=v;re[PAD-n]=v}
+ fft(re,im,false);const H=new Float64Array(PAD);for(let k=0;k<PAD;k++){const f=Math.min(k,PAD-k)/PAD/.5;H[k]=re[k]*WIN[name](f)}return fcache[name]=H}
+function filterProj(p,H){const re=new Float64Array(PAD),im=new Float64Array(PAD);for(let i=0;i<p.length;i++)re[i]=p[i];fft(re,im,false);for(let k=0;k<PAD;k++){re[k]*=H[k];im[k]*=H[k]}fft(re,im,true);const q=new Float32Array(ND);for(let i=0;i<ND;i++)q[i]=re[i]*DT;return q}
+function poisson(l,r){if(l>40)return null;let L=Math.exp(-l),k=0,p=1;do{k++;p*=r()}while(p>L);return k-1}
+function simulate(o){const L=BODY.slice();if(o.metal)L.push(METAL);const K=o.K,s=new Float32Array(K*ND),g=gaussRng(7),r=mulberry(11);
+ for(let k=0;k<K;k++){const th=k*o.arc*D2R/K;for(let i=0;i<ND;i++){let p=proj(L,th,-1+(i+.5)*DT);
+  if(o.bh)p=-Math.log(.25*Math.exp(-1.41*p)+.45*Math.exp(-.972*p)+.3*Math.exp(-.70*p));
+  if(o.I0){const l=o.I0*Math.exp(-p);let n=poisson(l,r);if(n===null)n=l+Math.sqrt(l)*g();p=-Math.log(Math.max(n,.5)/o.I0)}
+  s[k*ND+i]=p}}return s}
+function filterAll(s,K,f){const q=new Float32Array(K*ND);if(f==='none'){q.set(s);return q}const H=filterH(f);for(let k=0;k<K;k++)q.set(filterProj(s.subarray(k*ND,(k+1)*ND),H),k*ND);return q}
+function backproject(q,K,arc,k0,k1,acc){const dth=arc*D2R/K,px=2/NI;for(let k=k0;k<k1;k++){const th=k*dth,c=Math.cos(th),s=Math.sin(th),off=k*ND,inc=c*px/DT;
+ for(let i=0;i<NI;i++){const y=1-(i+.5)*px;let u=(y*s+1)/DT-.5+(-1+.5*px)*c/DT;for(let j=0;j<NI;j++,u+=inc){const i0=Math.floor(u);if(i0>=0&&i0<ND-1){const f=u-i0;acc[i*NI+j]+=(q[off+i0]*(1-f)+q[off+i0+1]*f)*dth}}}}}
+
+/* ---------- drawing helpers ---------- */
+const WL={W:400,L:40};
+function grayHU(c,a,N,W,L){c.width=N;c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),lo=L-W/2;for(let i=0;i<N*N;i++){const g=clamp((a[i]-lo)/W,0,1)*255;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=g;im.data[i*4+3]=255}x.putImageData(im,0,0)}
+function grayN(c,a,w,h,lo,hi,bright){c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<w*h;i++){const g=clamp((a[i]-lo)/(hi-lo),0,1)*255*(bright?bright(i%w):1);im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=g;im.data[i*4+3]=255}x.putImageData(im,0,0)}
+function setup(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1,W=Math.max(40,r.width),H=Math.max(40,r.height);const w=Math.round(W*d),h=Math.round(H*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);return{x,W,H}}
+function nice(a,b,n){const span=b-a,st=Math.pow(10,Math.floor(Math.log10(span/n))),e=span/n/st,step=st*(e>5?10:e>2?5:e>1?2:1),out=[];for(let v=Math.ceil(a/step)*step;v<=b+1e-9;v+=step)out.push(+v.toFixed(10));return out}
+function plot(c,o){const{x,W,H}=setup(c),m={l:W<380?38:48,r:10,t:12,b:30},pw=W-m.l-m.r,ph=H-m.t-m.b,[x0,x1]=o.xr,[y0,y1]=o.yr;
+ const X=v=>m.l+(v-x0)/(x1-x0)*pw,Y=v=>m.t+ph-(o.log?(Math.log10(Math.max(v,y0))-Math.log10(y0))/(Math.log10(y1)-Math.log10(y0)):(v-y0)/(y1-y0))*ph;
+ const ink=col('--mut'),ln=col('--line');x.font='12px Inter,sans-serif';x.lineWidth=1;
+ const xt=o.xt||nice(x0,x1,W<380?3:6),yt=o.yt||(o.log?[]:nice(y0,y1,4));
+ if(o.log){for(let e=Math.ceil(Math.log10(y0));e<=Math.log10(y1);e++)yt.push(10**e)}
+ x.strokeStyle=ln;x.fillStyle=ink;x.textAlign='center';for(const v of xt){x.beginPath();x.moveTo(X(v),m.t);x.lineTo(X(v),m.t+ph);x.stroke();x.fillText(o.xf?o.xf(v):v,X(v),H-12)}
+ x.textAlign='right';for(const v of yt){x.beginPath();x.moveTo(m.l,Y(v));x.lineTo(m.l+pw,Y(v));x.stroke();x.fillText(o.log?'1e'+Math.round(Math.log10(v)):(Math.abs(v)>=1000?(v/1000)+'k':v),m.l-5,Y(v)+4)}
+ if(!o.log&&y0<0&&y1>0){x.strokeStyle=ink;x.beginPath();x.moveTo(m.l,Y(0));x.lineTo(m.l+pw,Y(0));x.stroke()}
+ if(o.xl){x.textAlign='right';x.fillText(o.xl,m.l+pw,H-1)}if(o.yl){x.textAlign='left';x.fillText(o.yl,m.l+4,m.t+10)}
+ x.save();x.beginPath();x.rect(m.l,m.t,pw,ph);x.clip();
+ for(const s of o.s){x.strokeStyle=x.fillStyle=s.c;x.lineWidth=s.w||2;x.globalAlpha=s.a||1;x.setLineDash(s.dash||[]);
+  if(s.fill){x.beginPath();x.moveTo(X(s.x[0]),Y(s.base||0));s.x.forEach((v,i)=>x.lineTo(X(v),Y(s.y[i])));x.lineTo(X(s.x[s.x.length-1]),Y(s.base||0));x.globalAlpha=.18;x.fill();x.globalAlpha=s.a||1}
+  if(s.stem){s.x.forEach((v,i)=>{x.beginPath();x.moveTo(X(v),Y(0));x.lineTo(X(v),Y(s.y[i]));x.stroke();x.beginPath();x.arc(X(v),Y(s.y[i]),3.5,0,7);x.fill()})}
+  else if(s.dots){s.x.forEach((v,i)=>{x.beginPath();x.arc(X(v),Y(s.y[i]),s.r||2.6,0,7);x.fill()})}
+  else{x.beginPath();s.x.forEach((v,i)=>i?x.lineTo(X(v),Y(s.y[i])):x.moveTo(X(v),Y(s.y[i])));x.stroke()}}
+ x.restore();x.setLineDash([]);x.globalAlpha=1;return{x,X,Y,m,W,H}}
+const redraws=[];function onResize(c,f){redraws.push(f);new ResizeObserver(()=>f()).observe(c)}
+new MutationObserver(()=>redraws.forEach(f=>f())).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>redraws.forEach(f=>f()));
+
+/* ========== 1. Beer–Lambert ========== */
+const EN=[40,60,80,100,120,140];
+const MAT={Water:[.268,.206,.184,.171,.161,.153],Fat:[.23,.18,.165,.155,.146,.139],Muscle:[.28,.215,.193,.179,.169,.160],Lung:[.07,.054,.048,.045,.042,.040],Bone:[1.28,.60,.43,.36,.33,.30],Air:[0,0,0,0,0,0]};
+const MCOL={Water:'#4aa3df',Fat:'#e8c66a',Muscle:'#d9776b',Lung:'#e9b7c2',Bone:'#eeeadf',Air:'#888'};
+const bl={E:70,slabs:[{m:'Fat',t:2},{m:'Muscle',t:8},{m:'Bone',t:2}],ph:[],flash:[],n:0,tr:0};
+const muOf=(m,E)=>{const a=MAT[m];let i=0;while(i<EN.length-2&&E>EN[i+1])i++;const f=(E-EN[i])/(EN[i+1]-EN[i]);return a[i]+(a[i+1]-a[i])*f};
+(function(){const c=$('#bl-ctl');let h='<label>Energy <input type="range" id="bl-E" min="40" max="140" value="70"> <span class="kv" id="bl-Ev">70 keV</span></label>';
+ bl.slabs.forEach((s,i)=>{h+=`<label>Layer ${i+1} <select data-i="${i}" class="bl-m">${Object.keys(MAT).map(k=>`<option${k===s.m?' selected':''}>${k}</option>`).join('')}</select><input type="range" class="bl-t" data-i="${i}" min="0" max="12" step=".5" value="${s.t}" style="width:110px"><span class="kv" id="bl-tv${i}">${s.t} cm</span></label>`});c.innerHTML=h;
+ c.addEventListener('input',e=>{const t=e.target;if(t.id==='bl-E'){bl.E=+t.value;$('#bl-Ev').textContent=t.value+' keV'}if(t.classList.contains('bl-m'))bl.slabs[t.dataset.i].m=t.value;if(t.classList.contains('bl-t')){bl.slabs[t.dataset.i].t=+t.value;$('#bl-tv'+t.dataset.i).textContent=t.value+' cm'}resetBL();drawBLp()})})();
+function resetBL(){bl.n=0;bl.tr=0;bl.ph=[];bl.flash=[]}
+$('#bl-r').onclick=resetBL;
+const TOT=36;
+function blGeom(W){const x0=70,x1=W-60;return{x0,x1,sc:(x1-x0)/TOT}}
+function muAtX(cm){let acc=0;for(const s of bl.slabs){if(cm<acc+s.t)return muOf(s.m,bl.E);acc+=s.t}return 0}
+function drawBL(){const c=$('#bl-c'),{x,W,H}=setup(c),{x0,sc}=blGeom(W);x.font='12px Inter,sans-serif';
+ let acc=0;const top=20,bot=H-34;
+ bl.slabs.forEach(s=>{if(s.t>0){x.fillStyle=MCOL[s.m];x.globalAlpha=.55;x.fillRect(x0+acc*sc,top,s.t*sc,bot-top);x.globalAlpha=1;x.fillStyle=col('--ink');x.textAlign='center';if(s.t*sc>34)x.fillText(s.m,x0+(acc+s.t/2)*sc,bot+16)}acc+=s.t});
+ x.fillStyle=col('--mut');x.textAlign='left';x.fillText('Source',6,top+12);x.textAlign='right';x.fillText('Detector',W-4,top+12);
+ x.fillStyle=col('--ink');x.fillRect(W-50,top,8,bot-top);x.fillStyle='#ffb347';x.fillRect(20,(top+bot)/2-14,24,28);
+ x.fillStyle=col('--acc');for(const p of bl.ph){x.beginPath();x.arc(p.x,p.y,2.3,0,7);x.fill()}
+ x.fillStyle=col('--acc2');for(const f of bl.flash){x.globalAlpha=f.a;x.beginPath();x.arc(f.x,f.y,5*(1.4-f.a),0,7);x.fill()}x.globalAlpha=1;
+ const xd=x0+acc*sc;x.strokeStyle=col('--line');x.setLineDash([4,4]);x.beginPath();x.moveTo(xd,top);x.lineTo(xd,bot);x.stroke();x.setLineDash([]);
+ x.fillStyle=col('--mut');x.textAlign='left';x.fillText('0',x0-3,bot+16);x.fillText(acc+' cm',xd+4,bot+16)}
+function drawBLp(){const c=$('#bl-p');const xs=[],I=[],P=[];let p=0;const tot=bl.slabs.reduce((a,s)=>a+s.t,0);for(let i=0;i<=300;i++){const cm=TOT*i/300;xs.push(cm);if(cm<=tot&&i)p+=muAtX(cm-TOT/600)*TOT/300;I.push(Math.exp(-p));P.push(p)}
+ const pm=Math.max(1,P[P.length-1]);const r=plot(c,{xr:[0,TOT],yr:[0,1.05],xl:'depth x (cm)',yl:'I/I₀',s:[{x:xs,y:I,c:col('--acc')},{x:xs,y:P.map(v=>v/pm),c:col('--acc2'),dash:[5,3]}]});
+ r.x.fillStyle=col('--acc2');r.x.textAlign='right';r.x.fillText('−ln(I/I₀) (scaled, max '+pm.toFixed(2)+')',r.m.l+(r.W-r.m.l-r.m.r),r.m.t+10);
+ const pv=bl.slabs.reduce((a,s)=>a+muOf(s.m,bl.E)*s.t,0);$('#bl-e').textContent=Math.exp(-pv).toExponential(2);$('#bl-pv').textContent=pv.toFixed(2)}
+onResize($('#bl-p'),drawBLp);
+let blVis=false;new IntersectionObserver(e=>{blVis=e[0].isIntersecting}).observe($('#bl-c'));
+let blLast=0;function blTick(ts){requestAnimationFrame(blTick);if(!blVis)return;const dt=Math.min(.05,(ts-blLast)/1000||0);blLast=ts;const c=$('#bl-c'),W=c.getBoundingClientRect().width,H=c.getBoundingClientRect().height,{x0,sc}=blGeom(W);
+ const top=20,bot=H-34;for(let k=0;k<6;k++)bl.ph.push({x:44,y:top+8+Math.random()*(bot-top-16)}),bl.n++;
+ const v=260*dt,tot=bl.slabs.reduce((a,s)=>a+s.t,0);const keep=[];
+ for(const p of bl.ph){const old=p.x;p.x+=v;const cm0=(old-x0)/sc,cm1=(p.x-x0)/sc;let dead=false;if(cm1>0&&cm0<tot){const a=Math.max(cm0,0),b=Math.min(cm1,tot),mid=(a+b)/2;const mu=muAtX(mid);if(Math.random()<1-Math.exp(-mu*(b-a))){dead=true;bl.flash.push({x:p.x,y:p.y,a:1})}}
+  if(!dead){if(p.x>=W-50){bl.tr++}else keep.push(p)}}
+ bl.ph=keep;bl.flash=bl.flash.filter(f=>(f.a-=dt*2.2)>0);
+ $('#bl-n').textContent=bl.n;$('#bl-t').textContent=bl.tr;const done=bl.n-bl.ph.length;$('#bl-m').textContent=done>0?(bl.tr/done).toExponential(2):'–';drawBL()}
+requestAnimationFrame(blTick);
+
+/* ========== 2. Projection & sinogram ========== */
+const pj={th:30,mode:'body',pts:[{x:.5,y:.3},{x:-.2,y:-.1}],play:false,sino:null,img:null,N:128};
+const PCOL=['#ff7a52','#3cc6ee','#ffd166','#9b8cff','#6bd49c','#ff6fb5'];
+function pjList(){return pj.mode==='body'?BODY:pj.pts.map(p=>({x:p.x,y:p.y,a:.03,b:.03,phi:0,d:4000}))}
+function pjCompute(){const L=pjList(),N=pj.N,s=new Float32Array(180*N);for(let k=0;k<180;k++)for(let i=0;i<N;i++)s[i*180+k]=proj(L,k*D2R,1-(i+.5)*2/N);pj.sino=s;
+ const R=160,img=raster(L,R),off=document.createElement('canvas');grayHU(off,img,R,1700,-150);pj.img=off;pj.max=Math.max(...s)||1}
+function pjDraw(){const c=$('#pj-a'),{x,W}=setup(c),E=1.42,S=W/(2*E),P=(u,v)=>[W/2+u*S,W/2-v*S],th=pj.th*D2R,n=[Math.cos(th),Math.sin(th)],d=[-Math.sin(th),Math.cos(th)];
+ x.fillStyle='#000';x.fillRect(0,0,W,W);x.imageSmoothingEnabled=true;const[a0]=P(-1,1);x.drawImage(pj.img,a0,a0,2*S,2*S);
+ x.strokeStyle='rgba(60,198,238,.55)';x.lineWidth=1;for(let t=-.95;t<=.96;t+=.1){const A=P(t*n[0]-1.25*d[0],t*n[1]-1.2*d[1]),B=P(t*n[0]+1.06*d[0],t*n[1]+1.06*d[1]);x.beginPath();x.moveTo(...A);x.lineTo(...B);x.stroke()}
+ const D0=P(-1.0*n[0]+1.08*d[0],-1.0*n[1]+1.08*d[1]),D1=P(1.0*n[0]+1.08*d[0],1.0*n[1]+1.08*d[1]);x.strokeStyle='#e6eef2';x.lineWidth=3;x.beginPath();x.moveTo(...D0);x.lineTo(...D1);x.stroke();
+ const S0=P(-1.0*n[0]-1.22*d[0],-1.0*n[1]-1.22*d[1]),S1=P(1.0*n[0]-1.22*d[0],1.0*n[1]-1.22*d[1]);x.strokeStyle='#ffb347';x.beginPath();x.moveTo(...S0);x.lineTo(...S1);x.stroke();
+ const L=pjList(),pr=[];for(let i=0;i<=120;i++){const t=-1+2*i/120;pr.push([t,proj(L,th,t)])}
+ x.beginPath();pr.forEach(([t,p],i)=>{const q=P(t*n[0]+(1.1+.25*p/pj.max)*d[0],t*n[1]+(1.1+.25*p/pj.max)*d[1]);i?x.lineTo(...q):x.moveTo(...q)});x.strokeStyle='#ff7a52';x.lineWidth=2;x.stroke();
+ x.font='12px Inter,sans-serif';x.fillStyle='#ffb347';x.textAlign='center';const sl=P(-1.32*d[0],-1.32*d[1]);x.fillText('X-rays',...sl);x.fillStyle='#e6eef2';const dl=P(1.0*n[0]+1.3*d[0]*.0+1.5*d[0],1.0*n[1]+1.5*d[1]);x.fillText('t →',...P(1.15*n[0]+1.2*d[0],1.15*n[1]+1.2*d[1]));
+ if(pj.mode==='pts')pj.pts.forEach((p,i)=>{const q=P(p.x,p.y);x.strokeStyle=PCOL[i%6];x.lineWidth=2;x.beginPath();x.arc(q[0],q[1],8,0,7);x.stroke()});
+ const ts=pr.map(v=>v[0]),ps=pr.map(v=>v[1]);plot($('#pj-b'),{xr:[-1,1],yr:[0,pj.max*1.08],xl:'t (×20 cm)',yl:'p',xf:v=>v,s:[{x:ts,y:ps,c:col('--acc2'),fill:true}]});
+ const sc=$('#pj-c');grayN(sc,pj.sino,180,pj.N,0,pj.max,j=>j<=pj.th?1:.35);const sx=sc.getContext('2d');sx.fillStyle='rgba(60,198,238,.85)';sx.fillRect(pj.th,0,1,pj.N);
+ if(pj.mode==='pts')pj.pts.forEach((p,i)=>{sx.strokeStyle=PCOL[i%6];sx.globalAlpha=.6;sx.lineWidth=.6;sx.beginPath();for(let k=0;k<180;k++){const t=p.x*Math.cos(k*D2R)+p.y*Math.sin(k*D2R),r=(1-t)/2*pj.N;k?sx.lineTo(k+.5,r):sx.moveTo(.5,r)}sx.stroke();sx.globalAlpha=1})}
+$('#pj-th').oninput=e=>{pj.th=+e.target.value;$('#pj-thv').textContent=pj.th+'°';pjDraw()};
+$('#pj-mode').onchange=e=>{pj.mode=e.target.value;pjCompute();pjDraw()};
+$('#pj-clr').onclick=()=>{pj.pts=[];if(pj.mode==='pts'){pjCompute();pjDraw()}};
+$('#pj-a').addEventListener('click',e=>{if(pj.mode!=='pts'){pj.mode='pts';$('#pj-mode').value='pts'}const r=e.target.getBoundingClientRect(),E=1.42,u=((e.clientX-r.left)/r.width*2-1)*E,v=-((e.clientY-r.top)/r.height*2-1)*E;if(Math.hypot(u,v)<.98){pj.pts.push({x:u,y:v});if(pj.pts.length>6)pj.pts.shift()}pjCompute();pjDraw()});
+$('#pj-play').onclick=e=>{pj.play=!pj.play;e.target.textContent=pj.play?'Pause':'Play';e.target.classList.toggle('on',pj.play)};
+setInterval(()=>{if(!pj.play)return;pj.th=(pj.th+1)%180;$('#pj-th').value=pj.th;$('#pj-thv').textContent=pj.th+'°';pjDraw()},40);
+pjCompute();onResize($('#pj-a'),pjDraw);onResize($('#pj-b'),pjDraw);
+
+/* ========== 3. Reconstruction ========== */
+const TRUTH=raster(BODY,NI),TRUTHM=raster([...BODY,METAL],NI);
+const rc={hu:null,anim:0,cfg:null};
+function rcCfg(){return{K:+$('#rc-k').value,arc:+$('#rc-ar').value,filter:$('#rc-f').value,I0:+$('#rc-n').value,metal:$('#rc-m').checked,bh:$('#rc-b').checked}}
+const ROI={x:-.05,y:-.2,r:.04},PROW=Math.round((1-.06)/2*NI);
+function toHU(acc,scale,f){const out=new Float32Array(NI*NI);if(f==='none'){let mx=-1e9;for(const v of acc)mx=Math.max(mx,v);for(let i=0;i<acc.length;i++)out[i]=-1000+2400*acc[i]/mx}else for(let i=0;i<acc.length;i++)out[i]=1000*(acc[i]*scale/SC/MW-1);return out}
+function rcDrawResult(hu,cfg,partial){const f=cfg.filter;grayHU($('#rc-r'),hu,NI,WL.W,WL.L);const x=$('#rc-r').getContext('2d');
+ const cx=(ROI.x+1)/2*NI,cy=(1-ROI.y)/2*NI;x.strokeStyle='#ffb347';x.lineWidth=.8;x.beginPath();x.arc(cx,cy,ROI.r/2*NI,0,7);x.stroke();x.strokeStyle='rgba(60,198,238,.5)';x.beginPath();x.moveTo(0,PROW+.5);x.lineTo(NI,PROW+.5);x.stroke();
+ let s=0,s2=0,n=0;for(let i=0;i<NI;i++)for(let j=0;j<NI;j++){const X=-1+(j+.5)*2/NI,Y=1-(i+.5)*2/NI;if(Math.hypot(X-ROI.x,Y-ROI.y)<ROI.r){const v=hu[i*NI+j];s+=v;s2+=v*v;n++}}
+ const mean=s/n,sd=Math.sqrt(Math.max(0,s2/n-mean*mean));
+ $('#rc-cap').textContent=(f==='none'?'Simple back-projection (normalized gray)':'FBP, '+FNAME[f]+' filter')+(partial?` — ${partial}`:'');
+ $('#rc-st').innerHTML=f==='none'?'Simple back-projection has no meaningful HU scale — it is blurred by 1/r. Switch on a filter.':`ROI in soft tissue (orange circle, truth = 40 HU): mean <b class="kv">${mean.toFixed(1)} HU</b>, noise SD <b class="kv">${sd.toFixed(1)} HU</b>. Views ${cfg.K}, arc ${cfg.arc}°, ${cfg.I0?'I₀ = '+cfg.I0.toExponential(0):'noise-free'}.`;
+ rc.drawProf=()=>{const tr=cfg.metal?TRUTHM:TRUTH,xs=[],a=[],b=[];for(let j=0;j<NI;j++){xs.push((-1+(j+.5)*2/NI)*20);a.push(tr[PROW*NI+j]);b.push(hu[PROW*NI+j])}plot($('#rc-p'),{xr:[-20,20],yr:[-1100,800],xl:'x (cm)',yl:'HU',s:[{x:xs,y:a,c:col('--mut'),w:1.5},{x:xs,y:b,c:col('--acc'),w:1.5}]})};rc.drawProf()}
+onResize($('#rc-p'),()=>rc.drawProf&&rc.drawProf());
+function rcRun(animate){const cfg=rcCfg();rc.cfg=cfg;grayHU($('#rc-t'),cfg.metal?TRUTHM:TRUTH,NI,WL.W,WL.L);
+ const s=simulate(cfg),q=filterAll(s,cfg.K,cfg.filter);let mx=0;for(const v of s)mx=Math.max(mx,v);
+ const sc=$('#rc-s'),T=new Float32Array(cfg.K*ND);for(let k=0;k<cfg.K;k++)for(let i=0;i<ND;i++)T[(ND-1-i)*cfg.K+k]=s[k*ND+i];
+ const drawS=k=>{grayN(sc,T,cfg.K,ND,0,Math.min(mx,9),k==null?null:j=>j<=k?1:.3);if(k!=null){const x=sc.getContext('2d');x.fillStyle='rgba(60,198,238,.9)';x.fillRect(k,0,Math.max(1,cfg.K/90),ND)}};
+ const acc=new Float32Array(NI*NI);const id=++rc.anim;
+ if(!animate){backproject(q,cfg.K,cfg.arc,0,cfg.K,acc);drawS(null);rc.hu=toHU(acc,1,cfg.filter);rcDrawResult(rc.hu,cfg);if(hu.src==='r')huDraw();return}
+ let k=0;const step=Math.max(1,Math.round(cfg.K/90));$('#rc-go').classList.add('on');
+ (function fr(){if(id!==rc.anim)return;const k1=Math.min(cfg.K,k+step);backproject(q,cfg.K,cfg.arc,k,k1,acc);k=k1;drawS(k-1);
+  rcDrawResult(toHU(acc,cfg.K/k,cfg.filter),cfg,k<cfg.K?`${k} of ${cfg.K} views added`:'');
+  if(k<cfg.K)requestAnimationFrame(fr);else{rc.hu=toHU(acc,1,cfg.filter);rcDrawResult(rc.hu,cfg);drawS(null);$('#rc-go').classList.remove('on');if(hu.src==='r')huDraw()}})()}
+['#rc-k','#rc-ar','#rc-f','#rc-n','#rc-m','#rc-b'].forEach(s=>$(s).addEventListener('change',()=>rcRun(false)));
+$('#rc-w').onchange=e=>{const[w,l]=e.target.value.split(',').map(Number);setWL(w,l)};
+$('#rc-go').onclick=()=>rcRun(true);
+
+/* ========== 4. Fourier slice ========== */
+const FN=128;const fs={th:20};
+(function(){const img=raster(BODY,FN),re=new Float64Array(FN*FN),im=new Float64Array(FN*FN);for(let i=0;i<FN*FN;i++)re[i]=(img[i]+1000)/1000;
+ const r=new Float64Array(FN),m=new Float64Array(FN);for(let i=0;i<FN;i++){for(let j=0;j<FN;j++){r[j]=re[i*FN+j];m[j]=im[i*FN+j]}fft(r,m);for(let j=0;j<FN;j++){re[i*FN+j]=r[j];im[i*FN+j]=m[j]}}
+ for(let j=0;j<FN;j++){for(let i=0;i<FN;i++){r[i]=re[i*FN+j];m[i]=im[i*FN+j]}fft(r,m);for(let i=0;i<FN;i++){re[i*FN+j]=r[i];im[i*FN+j]=m[i]}}
+ const M=new Float32Array(FN*FN);for(let i=0;i<FN;i++)for(let j=0;j<FN;j++){const a=((i+FN/2)%FN)*FN+(j+FN/2)%FN;M[i*FN+j]=Math.hypot(re[a],im[a])}
+ fs.M=M;fs.img=img;const L=new Float32Array(FN*FN);for(let i=0;i<FN*FN;i++)L[i]=Math.log(1+M[i]);fs.L=L;fs.Lmax=Math.max(...L)})();
+function bil(A,N,u,v){const i0=Math.floor(v),j0=Math.floor(u),fv=v-i0,fu=u-j0;if(i0<0||j0<0||i0>=N-1||j0>=N-1)return NaN;return A[i0*N+j0]*(1-fu)*(1-fv)+A[i0*N+j0+1]*fu*(1-fv)+A[(i0+1)*N+j0]*(1-fu)*fv+A[(i0+1)*N+j0+1]*fu*fv}
+function fsDraw(){const th=fs.th*D2R,ct=Math.cos(th),st=Math.sin(th);
+ {const c=$('#fs-a'),{x,W}=setup(c),off=document.createElement('canvas');grayHU(off,fs.img,FN,1700,-150);x.drawImage(off,0,0,W,W);const cx=W/2;
+  x.strokeStyle='rgba(60,198,238,.35)';x.lineWidth=1;for(let t=-.9;t<=.91;t+=.15){x.beginPath();x.moveTo(cx+(t*ct+st)*cx,cx-(t*st-ct)*cx);x.lineTo(cx+(t*ct-st)*cx,cx-(t*st+ct)*cx);x.stroke()}
+  x.strokeStyle='#3cc6ee';x.lineWidth=3;x.beginPath();x.moveTo(cx-ct*cx*.9,cx+st*cx*.9);x.lineTo(cx+ct*cx*.9,cx-st*cx*.9);x.stroke();const hx=cx+ct*cx*.9,hy=cx-st*cx*.9;x.beginPath();x.moveTo(hx,hy);x.lineTo(hx-12*ct+6*st,hy+12*st+6*ct);x.lineTo(hx-12*ct-6*st,hy+12*st-6*ct);x.fillStyle='#3cc6ee';x.fill();x.font='13px Inter';x.fillText('t',hx+8,hy)}
+ {const c=$('#fs-b'),{x,W}=setup(c),off=document.createElement('canvas');off.width=off.height=FN;const ox=off.getContext('2d'),id=ox.createImageData(FN,FN);for(let i=0;i<FN*FN;i++){const g=Math.pow(fs.L[i]/fs.Lmax,1.6);id.data[i*4]=255*g*.75;id.data[i*4+1]=255*Math.min(1,g*1.05);id.data[i*4+2]=255*Math.min(1,g*1.25);id.data[i*4+3]=255}ox.putImageData(id,0,0);x.imageSmoothingEnabled=false;x.drawImage(off,0,0,W,W);
+  const cx=W/2,s=W/FN;
+  if($('#fs-pol').checked){const K=+$('#fs-k').value;x.fillStyle='#ffd166';for(let k=0;k<K;k++){const a=k*Math.PI/K;for(let r=-60;r<=60;r+=5){x.beginPath();x.arc(cx+r*Math.cos(a)*s,cx-r*Math.sin(a)*s,1.8,0,7);x.fill()}}
+   x.strokeStyle='rgba(255,209,102,.6)';x.setLineDash([3,3]);[20,40,60].forEach(r=>{x.beginPath();x.arc(cx,cx,r*s,0,7);x.stroke()});x.setLineDash([])}
+  x.strokeStyle='#ff7a52';x.lineWidth=2.5;x.beginPath();x.moveTo(cx-ct*cx,cx+st*cx);x.lineTo(cx+ct*cx,cx-st*cx);x.stroke();x.fillStyle='#e6eef2';x.font='12px Inter';x.fillText('kₓ →',W-40,cx-6);x.fillText('k_y ↑',cx+6,14)}
+ const p=new Float64Array(FN),im=new Float64Array(FN);for(let i=0;i<FN;i++)p[i]=proj(BODY,th,-1+(i+.5)*2/FN);fft(p,im);
+ const ks=[],P=[],ks2=[],F=[];for(let k=-60;k<=60;k++){const a=(k+FN)%FN;ks.push(k);P.push(Math.hypot(p[a],im[a]))}const P0=P[60];
+ for(let k=-60;k<=60;k+=2){const v=bil(fs.M,FN,FN/2+k*ct,FN/2-k*st);if(!isNaN(v)){ks2.push(k);F.push(v)}}const F0=fs.M[(FN/2)*FN+FN/2];
+ plot($('#fs-c'),{xr:[-60,60],yr:[1e-4,1.5],log:true,xl:'ω (cycles / FOV)',s:[{x:ks,y:P.map(v=>v/P0),c:col('--acc'),w:2},{x:ks2,y:F.map(v=>v/F0),c:col('--acc2'),dots:true,r:3}]})}
+$('#fs-th').oninput=e=>{fs.th=+e.target.value;$('#fs-thv').textContent=fs.th+'°';fsDraw()};$('#fs-pol').onchange=fsDraw;$('#fs-k').onchange=fsDraw;
+onResize($('#fs-c'),fsDraw);onResize($('#fs-a'),fsDraw);
+
+/* ========== 5. Ramp filter ========== */
+let fsel='ramlak';
+$('#fl-sel').innerHTML=Object.keys(FNAME).map(k=>`<button class="btn${k===fsel?' on':''}" data-f="${k}">${FNAME[k]}</button>`).join('');
+$('#fl-sel').onclick=e=>{const f=e.target.dataset.f;if(!f)return;fsel=f;$('#fl-sel').querySelectorAll('.btn').forEach(b=>b.classList.toggle('on',b.dataset.f===f));flDraw()};
+const FCOL={ramlak:'#0083ab',shepp:'#7a5cff',cosine:'#2aa876',hann:'#d9481f'};
+function flDraw(){const fx=[];for(let i=-100;i<=100;i++)fx.push(i/200);
+ plot($('#fl-a'),{xr:[-.5,.5],yr:[0,.52],xl:'ω (cycles/sample)',yl:'H(ω)',s:Object.keys(FNAME).map(k=>({x:fx,y:fx.map(f=>Math.abs(f)*WIN[k](Math.abs(f)/.5)),c:FCOL[k],w:k===fsel?3:1.2,a:k===fsel?1:.55}))});
+ const H=filterH(fsel),re=Float64Array.from(H),im=new Float64Array(PAD);fft(re,im,true);const ns=[],hs=[];for(let n=-10;n<=10;n++){ns.push(n);hs.push(re[(n+PAD)%PAD]/re[0])}
+ plot($('#fl-b'),{xr:[-10.5,10.5],yr:[-.5,1.05],xt:[-10,-5,0,5,10],xl:'n (samples)',yl:'h[n]/h[0]',s:[{x:ns,y:hs,c:FCOL[fsel],stem:true,w:1.5}]});
+ const p=new Float32Array(ND),ts=[];for(let i=0;i<ND;i++){ts.push(-1+(i+.5)*DT);p[i]=proj(BODY,0,ts[i])}const q=filterProj(p,H);const pm=Math.max(...p),qm=Math.max(...q.map(Math.abs));
+ plot($('#fl-c'),{xr:[-1,1],yr:[-1,1.05],xl:'t',yl:'normalized',s:[{x:ts,y:Array.from(p,v=>v/pm),c:col('--mut'),w:1.5},{x:ts,y:Array.from(q,v=>v/qm),c:col('--acc2'),w:1.5}]})}
+['#fl-a','#fl-b','#fl-c'].forEach(s=>onResize($(s),flDraw));
+
+/* ========== 6. Hounsfield ========== */
+const hu={src:'t'};
+const PRE=[['Soft tissue',400,40],['Lung',1500,-600],['Bone',2000,400],['Brain',80,40],['Mediastinum',350,50],['Full range',4000,500]];
+$('#hu-pre').innerHTML=PRE.map((p,i)=>`<button class="btn" data-i="${i}">${p[0]}</button>`).join('');
+$('#hu-pre').onclick=e=>{const i=e.target.dataset.i;if(i!=null)setWL(PRE[i][1],PRE[i][2])};
+function setWL(W,L){WL.W=W;WL.L=L;$('#hu-w').value=W;$('#hu-l').value=L;$('#hu-wv').textContent=W;$('#hu-lv').textContent=L;huDraw();if(rc.hu&&rc.cfg){grayHU($('#rc-t'),rc.cfg.metal?TRUTHM:TRUTH,NI,W,L);rcDrawResult(rc.hu,rc.cfg)}}
+$('#hu-w').oninput=e=>setWL(+e.target.value,WL.L);$('#hu-l').oninput=e=>setWL(WL.W,+e.target.value);
+$('#hu-src-t').onclick=()=>{hu.src='t';$('#hu-src-t').classList.add('on');$('#hu-src-r').classList.remove('on');huDraw()};
+$('#hu-src-r').onclick=()=>{hu.src='r';$('#hu-src-r').classList.add('on');$('#hu-src-t').classList.remove('on');huDraw()};
+const TIS=[['Air',-1000,'outside the body'],['Lung',-850,'both lungs'],['Fat',-100,'subcutaneous ring'],['Water / CSF',0,'(spinal canal ≈ 20)'],['Soft tissue, muscle',40,'body wall'],['Blood / heart',50,'heart'],['Liver lesion-like contrast',65,'low-contrast lesion (+25)'],['Contrast-filled vessel',200,'aorta'],['Trabecular bone',300,'—'],['Bone',700,'vertebra, ribs, sternum'],['Cortical bone',1500,'—'],['Metal',3000,'clip (>3000, off-scale)']];
+$('#hu-tab').innerHTML=TIS.map(t=>`<tr style="border-bottom:1px solid var(--line)"><td style="padding:6px 16px 6px 0">${t[0]}</td><td style="padding:6px 16px 6px 0;text-align:right" class="kv">${t[1]>0?'+':''}${t[1]}</td><td style="padding:6px 0;color:var(--mut)">${t[2]}</td></tr>`).join('');
+function huDraw(){const a=hu.src==='r'&&rc.hu?rc.hu:(rc.cfg&&rc.cfg.metal?TRUTHM:TRUTH);grayHU($('#hu-i'),a,NI,WL.W,WL.L);
+ const c=$('#hu-m'),hs=[-1100,WL.L-WL.W/2,WL.L+WL.W/2,3100].sort((a,b)=>a-b),r=plot(c,{xr:[-1100,1800],yr:[0,280],xl:'HU',yl:'gray g',s:[{x:[-1100,WL.L-WL.W/2,WL.L+WL.W/2,3100],y:[0,0,255,255],c:col('--acc'),w:2.5}]});
+ const{x,X,Y}=r;const g=x.createLinearGradient(X(WL.L-WL.W/2),0,X(WL.L+WL.W/2),0);g.addColorStop(0,'#000');g.addColorStop(1,'#fff');x.fillStyle='#000';x.fillRect(X(-1100),Y(275),X(WL.L-WL.W/2)-X(-1100),8);x.fillStyle=g;x.fillRect(X(WL.L-WL.W/2),Y(275),Math.max(1,X(WL.L+WL.W/2)-X(WL.L-WL.W/2)),8);x.fillStyle='#fff';x.fillRect(X(WL.L+WL.W/2),Y(275),X(1800)-X(WL.L+WL.W/2),8);
+ x.font='11.5px Inter';x.textAlign='center';[['Air',-1000],['Lung',-850],['Fat',-100],['Water',0],['Blood',50],['Contrast',200],['Bone',700],['Cortical',1500]].forEach(([n,v],i)=>{x.fillStyle=col('--acc2');x.fillRect(X(v)-1,Y(0)-10,2,10);x.fillStyle=col('--ink');x.fillText(n,X(v),Y(i%2?150:200))})}
+$('#hu-i').addEventListener('mousemove',e=>{const r=e.target.getBoundingClientRect(),j=Math.floor((e.clientX-r.left)/r.width*NI),i=Math.floor((e.clientY-r.top)/r.height*NI);if(i<0||j<0||i>=NI||j>=NI)return;const a=hu.src==='r'&&rc.hu?rc.hu:(rc.cfg&&rc.cfg.metal?TRUTHM:TRUTH),X=-1+(j+.5)*2/NI,Y=1-(i+.5)*2/NI,v=a[i*NI+j],lo=WL.L-WL.W/2,g=Math.round(clamp((v-lo)/WL.W,0,1)*255);
+ $('#hu-ro').innerHTML=`(${(X*20).toFixed(1)}, ${(Y*20).toFixed(1)}) cm · <b class="kv">${Math.round(v)} HU</b> · gray ${g} · ${tissueAt(X,Y,rc.cfg&&rc.cfg.metal)} · μ ≈ ${(MW*(1+v/1000)).toFixed(3)} cm⁻¹`});
+onResize($('#hu-m'),huDraw);
+
+/* ========== 7. Helical unrolled ========== */
+const PITCH={v:1};
+function setPitch(v){PITCH.v=v;$('#hx-p').value=v;$('#s-pi').value=v;$('#hx-pv').textContent=$('#s-piv').textContent=v.toFixed(2);
+ $('#hx-t').textContent=v>1?`Gap between rotations at a fixed angle: ${(v-1).toFixed(2)} N·T · dose index ×${(1/v).toFixed(2)}`:v<1?`Overlap ${(1-v).toFixed(2)} N·T · dose index ×${(1/v).toFixed(2)}`:'Contiguous: bands just touch · dose index ×1.00';hxDraw()}
+function hxDraw(){const p=PITCH.v,r=plot($('#hx-c'),{xr:[0,8],yr:[0,360],yt:[0,90,180,270,360],xl:'z along patient (units of N·T)',yl:'gantry angle (°)',s:[]});const{x,X,Y}=r;
+ const C=['#0083ab','#d9481f','#2aa876','#7a5cff','#c98a00','#d14b8f','#3b6fd1','#6a8a00','#a05a2c','#0083ab','#d9481f','#2aa876'];
+ for(let n=0;n<12;n++){const z0=p*n+.5,z1=p*(n+1)+.5;x.beginPath();x.moveTo(X(z0-.5),Y(0));x.lineTo(X(z1-.5),Y(360));x.lineTo(X(z1+.5),Y(360));x.lineTo(X(z0+.5),Y(0));x.closePath();x.fillStyle=C[n];x.globalAlpha=.35;x.fill();x.globalAlpha=1;x.strokeStyle=C[n];x.lineWidth=1;x.stroke()}
+ x.setLineDash([6,4]);x.strokeStyle=col('--ink');x.lineWidth=2;x.beginPath();x.moveTo(X(4.3),Y(0));x.lineTo(X(4.3),Y(360));x.stroke();x.setLineDash([]);x.fillStyle=col('--ink');x.font='12px Inter';x.textAlign='left';x.fillText('slice z',X(4.3)+5,Y(350))}
+$('#hx-p').oninput=e=>setPitch(+e.target.value);$('#s-pi').oninput=e=>setPitch(+e.target.value);onResize($('#hx-c'),hxDraw);
+
+/* ========== 8. Quiz ========== */
+const QZ=[
+ ['What does a CT detector reading become after calibration and log?',['The density at one point','The line integral ∫μ ds along the ray','The HU value of the ray','The photon energy'],1,'p = −ln(I/I₀) = ∫μ ds: the log turns the exponential into a sum along the ray.'],
+ ['A small dense object off-center shows up in the sinogram as…',['A horizontal line','A vertical line','A sinusoid','A circle'],2,'t(θ) = x₀cosθ + y₀sinθ: amplitude = distance from isocenter, phase = its angle.'],
+ ['Why does simple back-projection look blurred?',['Detector noise','The tube focal spot','Low frequencies are oversampled (polar sampling density ∝ 1/|ω|), giving f ** 1/r','Patient motion'],2,'The ramp |ω| in FBP is exactly the Jacobian that corrects this density.'],
+ ['Switching from a Ram-Lak to a Hann filter will…',['Raise noise and sharpen edges','Lower noise and soften edges','Change the HU of water','Remove metal streaks'],1,'The Hann window rolls off high frequencies where noise dominates.'],
+ ['Water and air in Hounsfield units are…',['0 and −1000','1 and 0','100 and −100','0 and −100'],0,'HU = 1000(μ−μw)/(μw−μair).'],
+ ['At fixed mA and rotation time, raising pitch from 1 to 2…',['Doubles dose','Halves CTDIvol and covers the volume twice as fast','Improves low-contrast detectability','Changes nothing'],1,'CTDIvol = CTDIw / pitch; fewer photons per slice means more noise.'],
+ ['Which part lets the gantry rotate continuously for helical scans?',['Bow-tie filter','Slip ring','Anti-scatter grid','Collimator'],1,'Brushes on conductive rings carry power across the rotating joint.'],
+ ['The Fourier slice theorem says the 1-D FT of a projection at θ equals…',['The 2-D FT of the image along a line at θ through the origin','The sinogram row','The ramp filter','The inverse Radon transform'],0,'P_θ(ω) = F(ω cosθ, ω sinθ).']];
+const qa={};
+$('#qz').innerHTML=QZ.map((q,i)=>`<div class="card" data-q="${i}"><p style="margin:0 0 8px;font-weight:600">${i+1}. ${q[0]}</p>${q[1].map((o,j)=>`<button class="btn" style="display:block;width:100%;text-align:left;margin:6px 0" data-j="${j}">${o}</button>`).join('')}<p class="note" style="margin:6px 0 0"></p></div>`).join('');
+$('#qz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const card=b.closest('[data-q]'),i=+card.dataset.q,j=+b.dataset.j,ok=j===QZ[i][2];qa[i]=ok;
+ card.querySelectorAll('button').forEach(x=>{x.style.borderColor=+x.dataset.j===QZ[i][2]?'#2aa876':'';x.style.background=x===b&&!ok?'color-mix(in srgb,var(--acc2) 18%,transparent)':+x.dataset.j===QZ[i][2]&&x===b?'color-mix(in srgb,#2aa876 18%,transparent)':''});
+ card.querySelector('.note').textContent=(ok?'Correct. ':'Not quite. ')+QZ[i][3];const n=Object.keys(qa).length,s=Object.values(qa).filter(Boolean).length;$('#qz-s').textContent=`Score: ${s} / ${n} answered (of ${QZ.length})`};
+
+/* ========== 9. 3D scanner ========== */
+const COMP={
+ housing:{n:'Gantry cover',d:'The ring-shaped shell (~2 m tall) with a 70–80 cm bore. Everything that rotates is inside. Fade it with the Cover slider. The scan field of view is set by the fan angle, not the bore.',eq:String.raw`\text{FOV}=2R_f\sin\gamma_{\max}`,sym:[[String.raw`R_f`,'focal spot → isocenter distance (≈ 0.6 m)'],[String.raw`\gamma_{\max}`,'half fan angle (≈ 26°) → FOV ≈ 53 cm']]},
+ tube:{n:'X-ray tube (rotating anode)',d:'A heated tungsten filament (cathode) emits electrons that are accelerated by 80–140 kV onto a tungsten anode. Under 1% of their energy becomes X-rays (bremsstrahlung + characteristic lines); the rest is heat, so the anode disk spins (~150 Hz) to spread the focal track. Look through the housing to see the spinning anode.',eq:String.raw`E_{\max}=e\,U,\qquad \eta\approx k\,Z\,U`,sym:[[String.raw`E_{\max}`,'highest photon energy (keV)'],[String.raw`e\,U`,'electron charge × tube voltage (kV)'],[String.raw`\eta`,'X-ray production efficiency (~1% at 120 kV)'],[String.raw`Z`,'anode atomic number (W: 74)'],[String.raw`k`,'≈ 9×10⁻⁷ kV⁻¹']]},
+ collimator:{n:'Pre-patient collimator',d:'Tungsten/lead jaws shape the beam to a thin fan. Their opening along the patient axis (z) sets the total beam width, matching the active detector rows, so no dose is wasted outside them.',eq:String.raw`W_z=N\cdot T`,sym:[[String.raw`N`,'number of detector rows used'],[String.raw`T`,'row width at isocenter, e.g. 64 × 0.625 mm = 40 mm']]},
+ bowtie:{n:'Bow-tie filter',d:'Thin in the center, thick at the edges. The patient is thick in the middle and thin at the sides, so this filter evens out the signal across the detector, cuts skin dose at the periphery and pre-hardens the beam.',eq:String.raw`I(\gamma)=I_0\,e^{-\mu_b\,b(\gamma)}\,e^{-\int_L\mu\,ds}`,sym:[[String.raw`\gamma`,'ray angle within the fan'],[String.raw`b(\gamma)`,'bow-tie thickness along that ray'],[String.raw`\mu_b`,'filter attenuation (Al/Teflon)']]},
+ beam:{n:'Fan beam & scan plane',d:'X-rays leave the focal spot as a fan ~50° wide and a few cm thick along z. The rotation axis passes through the isocenter at the bore center. Fan-beam rays are rebinned to parallel geometry before filtered back-projection.',eq:String.raw`\theta=\beta+\gamma,\qquad t=R_f\sin\gamma`,sym:[[String.raw`\beta`,'tube (source) angle'],[String.raw`\gamma`,'ray angle in the fan'],[String.raw`(\theta,t)`,'equivalent parallel-beam angle and detector position']]},
+ detector:{n:'Detector array',d:'An arc of ~900 channels × 16–320 rows centered on the focal spot. Each element has a scintillator (e.g. gadolinium oxysulfide ceramic) that turns X-rays into light and a photodiode that turns light into charge. Newer photon-counting detectors (CdTe) count individual photons and sort them by energy.',eq:String.raw`p=-\ln\frac{I}{I_0}=\int_L\mu(s)\,ds`,sym:[[String.raw`I`,'signal in this channel'],[String.raw`I_0`,'air-scan (no patient) signal for the same channel'],[String.raw`p`,'projection value sent to reconstruction']]},
+ antiscatter:{n:'Anti-scatter grid',d:'Thin tungsten plates between detector elements, all aimed at the focal spot. Primary rays pass straight between them; Compton-scattered photons arrive obliquely and are absorbed. Uncorrected scatter adds a background that causes cupping and streaks.',eq:String.raw`p_{\text{meas}}=-\ln\frac{P+S}{I_0}\ \lt\ p_{\text{true}}`,sym:[[String.raw`P`,'primary (unscattered) photons'],[String.raw`S`,'scattered photons reaching the detector']]},
+ das:{n:'Data acquisition system (DAS)',d:'Electronics behind the detector amplify and digitize every channel 1,000–5,000 times per rotation (views) and stream the data off the rotor, through the slip ring, to the reconstruction computer.',eq:String.raw`R=\frac{N_{ch}\,N_{rows}\,N_{views}\,b}{T_{rot}}`,sym:[[String.raw`R`,'raw data rate (e.g. 900·64·2000·16 bit / 0.3 s ≈ 6 Gbit/s)'],[String.raw`b`,'bits per sample'],[String.raw`T_{rot}`,'rotation time']]},
+ generator:{n:'High-voltage generator',d:'Mounted on the rotor: a high-frequency inverter and transformer produce a stable 80–140 kV and up to ~1000 mA. Modern scanners switch kV within a rotation for dual-energy imaging.',eq:String.raw`P=U\cdot I_{\text{tube}}`,sym:[[String.raw`P`,'electrical power, e.g. 120 kV × 500 mA = 60 kW'],[String.raw`I_{\text{tube}}`,'tube current (mA); dose ∝ mA·s']]},
+ cooling:{n:'Heat exchanger',d:'Oil from the tube housing is pumped through a radiator with fans. Nearly all input power becomes heat, so cooling capacity limits how long and how hard the tube can be driven.',eq:String.raw`Q=(1-\eta)\,P\,t`,sym:[[String.raw`Q`,'heat deposited (J)'],[String.raw`t`,'exposure time']]},
+ rotor:{n:'Rotating frame (rotor)',d:'A heavy ring carrying tube, generator, detector and DAS — roughly a tonne turning up to 4 times per second, with tens of g on the components.',eq:String.raw`a=\omega^2 r=\Big(\frac{2\pi}{T_{rot}}\Big)^2 r`,sym:[[String.raw`a`,'centripetal acceleration: T = 0.25 s, r = 0.6 m → ≈ 380 m/s² ≈ 39 g'],[String.raw`\omega`,'angular speed'],[String.raw`r`,'radius of the component']]},
+ slipring:{n:'Slip ring',d:'Concentric conductive rings on the rotor with brushes on the stationary side carry power onto the rotor; data leave by optical or RF links. With no cables to wind up, the gantry can rotate continuously — the enabler of helical CT (around 1990).',eq:String.raw`\text{pitch}=\frac{d}{N\cdot T}`,sym:[[String.raw`d`,'table feed per rotation'],[String.raw`N\cdot T`,'beam width']]},
+ stator:{n:'Stationary frame & bearing',d:'The fixed frame and a large-diameter bearing support the rotor. Many scanners can also tilt this frame (±30°) to angle the scan plane.',eq:null},
+ motor:{n:'Drive motor & encoder',d:'A belt or direct linear drive spins the rotor at a precisely controlled speed. An angle encoder stamps each view with its angle θ — reconstruction needs the angle as much as the data.',eq:String.raw`\theta_k=\theta_0+\frac{2\pi k}{N_{views}}`,sym:[[String.raw`\theta_k`,'angle of the k-th view'],[String.raw`N_{views}`,'views per rotation']]},
+ table:{n:'Patient table',d:'A carbon-fiber cradle (low attenuation) moves the patient along z with sub-millimeter precision. In helical mode it moves continuously; in axial mode it steps between rotations.',eq:String.raw`\text{pitch}=\frac{d}{N\cdot T}`,sym:[[String.raw`d`,'table feed per rotation (mm)'],[String.raw`N\cdot T`,'collimated beam width (mm)']]},
+ patient:{n:'Patient (anatomy)',d:'Lungs, heart, spine, ribs and liver. The 2-D phantom used in the lessons below is a simplified axial slice through this chest; the readout panel shows its projection at the current gantry angle.',eq:String.raw`\mathrm{HU}=1000\,\frac{\mu-\mu_{\text{water}}}{\mu_{\text{water}}-\mu_{\text{air}}}`,sym:[[String.raw`\mu`,'attenuation of each tissue']]},
+ laser:{n:'Positioning lasers',d:'Low-power lasers project crosshairs onto the patient so the technologist can center the anatomy at the isocenter and set the scan start. Off-center patients get the wrong bow-tie compensation and more dose and noise.',eq:null}
+};
+const CKEYS=Object.keys(COMP);
+$('#chips').innerHTML=CKEYS.map(k=>`<button class="chip" data-k="${k}">${COMP[k].n}</button>`).join('');
+let select3D=()=>{};
+$('#chips').onclick=e=>{const k=e.target.dataset.k;if(k)select3D(k,true)};
+function showInfo(k){const c=COMP[k],el=$('#info');el.innerHTML=`<h3>${c.n}</h3><p>${c.d}</p>${c.eq?'<div class="eq" id="ieq"></div><dl class="sym" id="isym"></dl>':''}`;
+ if(c.eq){tex(c.eq,$('#ieq'),true);$('#isym').innerHTML=c.sym.map(s=>`<dt></dt><dd>${s[1]}</dd>`).join('');[...$('#isym').querySelectorAll('dt')].forEach((d,i)=>tex(c.sym[i][0],d))}
+ document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('sel',b.dataset.k===k))}
+
+function init3D(){
+ if(!window.THREE||!THREE.OrbitControls){$('#v3dmsg').textContent='The 3D library could not load. The lessons below still work.';return}
+ $('#v3dmsg').remove();
+ const T=THREE,wrap=$('#v3d'),R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;wrap.prepend(R.domElement);
+ const scene=new T.Scene();scene.background=new T.Color(0x0b0f13);
+ const cam=new T.PerspectiveCamera(40,1,.03,60);cam.position.set(2.7,1.25,3.3);
+ const ctl=new T.OrbitControls(cam,R.domElement);ctl.target.set(0,-.1,.35);ctl.enableDamping=true;ctl.minDistance=.3;ctl.maxDistance=10;
+ scene.add(new T.HemisphereLight(0xdfefff,0x20262c,.75));const dl=new T.DirectionalLight(0xffffff,1.15);dl.position.set(3,5,4);scene.add(dl);const dl2=new T.DirectionalLight(0x9fd8ff,.45);dl2.position.set(-4,2,-3);scene.add(dl2);
+ const floor=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshStandardMaterial({color:0x151b20,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;scene.add(floor);const grid=new T.GridHelper(16,32,0x26323b,0x1b242b);grid.position.y=-1.045;scene.add(grid);
+ const C={},meshes=[],ex=[];CKEYS.forEach(k=>C[k]={mats:[],anchor:null});
+ function grp(parent,pos,off){const g=new T.Group();if(pos)g.position.copy(pos);parent.add(g);if(off)ex.push({o:g,b:g.position.clone(),off});return g}
+ function mk(k,geo,o,parent,pos,rot){const m=new T.MeshStandardMaterial({color:o.c,roughness:o.r??.5,metalness:o.m??.1,transparent:o.op!=null&&o.op<1,opacity:o.op??1,emissive:o.e||0x000000,emissiveIntensity:o.ei??1,side:o.side||T.FrontSide,depthWrite:!(o.op!=null&&o.op<1)});
+  m.userData.e0=m.emissive.clone();m.userData.ei0=m.emissiveIntensity;const me=new T.Mesh(geo,m);if(pos)me.position.copy(pos);if(rot)me.rotation.set(rot.x||0,rot.y||0,rot.z||0);me.userData.comp=k;parent.add(me);C[k].mats.push(m);meshes.push(me);return me}
+ function anchor(k,parent,pos){const a=new T.Object3D();a.position.copy(pos);parent.add(a);C[k].anchor=a}
+ const V=(x,y,z)=>new T.Vector3(x,y,z);
+ const gantry=grp(scene);
+ // housing
+ const hG=grp(gantry,V(0,0,0),V(0,0,1.7));
+ const sh=new T.Shape(),rr=(x,y,w,h,r)=>{sh.moveTo(x+r,y);sh.lineTo(x+w-r,y);sh.quadraticCurveTo(x+w,y,x+w,y+r);sh.lineTo(x+w,y+h-r);sh.quadraticCurveTo(x+w,y+h,x+w-r,y+h);sh.lineTo(x+r,y+h);sh.quadraticCurveTo(x,y+h,x,y+h-r);sh.lineTo(x,y+r);sh.quadraticCurveTo(x,y,x+r,y)};
+ rr(-1,-1,2,2.02,.34);const hole=new T.Path();hole.absarc(0,0,.37,0,Math.PI*2,true);sh.holes.push(hole);
+ const hgeo=new T.ExtrudeGeometry(sh,{depth:.8,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:4,curveSegments:64});hgeo.translate(0,0,-.4);
+ const housingMeshes=[];
+ housingMeshes.push(mk('housing',hgeo,{c:0xeef1f3,r:.4,op:.99},hG));
+ const bore=new T.CylinderGeometry(.37,.37,.88,72,1,true);bore.rotateX(Math.PI/2);housingMeshes.push(mk('housing',bore,{c:0xd5dbe0,r:.5,op:.99,side:T.DoubleSide},hG));
+ housingMeshes.push(mk('housing',new T.TorusGeometry(.39,.02,16,96),{c:0x8f9aa4,m:.5,r:.3,op:.99},hG,V(0,0,.445)));
+ [-1,1].forEach(s=>{housingMeshes.push(mk('housing',new T.BoxGeometry(.24,.13,.012),{c:0x0d1a22,e:0x1a6b88,ei:.6,op:.99},hG,V(s*.62,.58,.446)))});
+ housingMeshes.push(mk('housing',new T.BoxGeometry(1.2,.05,.012),{c:0x3cc6ee,e:0x1590b8,ei:.9,op:.99},hG,V(0,-.78,.446)));
+ anchor('housing',hG,V(-.7,.7,.45));
+ // lasers
+ const lzG=grp(hG);const lzM=[];
+ lzM.push(mk('laser',new T.BoxGeometry(.004,.74,.004),{c:0xff2a2a,e:0xff0000,ei:2},lzG,V(0,0,.43)));lzM.push(mk('laser',new T.BoxGeometry(.74,.004,.004),{c:0xff2a2a,e:0xff0000,ei:2},lzG,V(0,0,.43)));
+ [[0,.39],[.39,0],[-.39,0]].forEach(([a,b])=>mk('laser',new T.BoxGeometry(.04,.04,.04),{c:0x333,e:0xaa0000,ei:.8},lzG,V(a,b,.42)));lzG.visible=false;anchor('laser',lzG,V(0,.39,.43));
+ // stator
+ const stG=grp(gantry,V(0,0,0),V(0,0,-.75));
+ mk('stator',new T.TorusGeometry(.93,.035,12,96),{c:0x56606a,m:.6,r:.4},stG,V(0,0,-.3));
+ mk('stator',new T.BoxGeometry(1.5,.16,.7),{c:0x4a545d,m:.4},stG,V(0,-.92,-.05));
+ mk('stator',new T.TorusGeometry(.87,.02,10,96),{c:0xaab3bb,m:.8,r:.25},stG,V(0,0,-.255));
+ [-1,1].forEach(s=>mk('stator',new T.BoxGeometry(.08,.9,.08),{c:0x4a545d,m:.4},stG,V(s*.88,-.45,-.3)));anchor('stator',stG,V(.88,-.5,-.3));
+ const moG=grp(gantry,V(0,0,0),V(.25,-.3,-.75));
+ const mot=new T.CylinderGeometry(.065,.065,.16,24);mot.rotateX(Math.PI/2);mk('motor',mot,{c:0x2e3a46,m:.6},moG,V(.5,-.78,-.28));
+ mk('motor',new T.TorusGeometry(.875,.007,6,128),{c:0x111111,r:.8},moG,V(0,0,-.275));anchor('motor',moG,V(.5,-.78,-.28));
+ // slip ring brushes (stationary)
+ const brG=grp(gantry,V(0,0,0),V(0,0,-1.25));
+ [.70,.73,.76].forEach(r=>mk('slipring',new T.BoxGeometry(.02,.03,.03),{c:0x222,m:.3},brG,V(0,r+.02,-.33)));
+ // rotor
+ const rot=grp(gantry);
+ const rdG=grp(rot,V(0,0,0),V(0,0,-.4));
+ const ann=new T.Shape();ann.absarc(0,0,.86,0,Math.PI*2,false);const ah=new T.Path();ah.absarc(0,0,.40,0,Math.PI*2,true);ann.holes.push(ah);
+ const ag=new T.ExtrudeGeometry(ann,{depth:.03,bevelEnabled:false,curveSegments:96});ag.translate(0,0,-.23);mk('rotor',ag,{c:0x7c8792,m:.7,r:.35},rdG);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;mk('rotor',new T.BoxGeometry(.03,.42,.03),{c:0x66717b,m:.6},rdG,V(Math.cos(a)*.63,Math.sin(a)*.63,-.19),{z:a+Math.PI/2})}anchor('rotor',rdG,V(.55,-.55,-.2));
+ const srG=grp(rot,V(0,0,0),V(0,0,-1.25));[.70,.73,.76].forEach(r=>mk('slipring',new T.TorusGeometry(r,.008,8,128),{c:0xc07a3a,m:.95,r:.25},srG,V(0,0,-.3)));anchor('slipring',srG,V(-.52,.52,-.3));
+ // tube
+ const FY=.605;
+ const tuG=grp(rot,V(0,.66,0),V(0,.45,0));
+ const th=new T.CylinderGeometry(.088,.088,.36,32);th.rotateX(Math.PI/2);mk('tube',th,{c:0x9aa5ae,m:.6,r:.35,op:.32},tuG);
+ [-1,1].forEach(s=>{const cap=new T.CylinderGeometry(.094,.094,.02,32);cap.rotateX(Math.PI/2);mk('tube',cap,{c:0x5d6873,m:.7,op:.6},tuG,V(0,0,s*.18))});
+ const gl=new T.CylinderGeometry(.065,.065,.27,32);gl.rotateX(Math.PI/2);mk('tube',gl,{c:0xaee4ff,op:.2,r:.1},tuG);
+ const anG=new T.Group();anG.position.set(0,-.005,-.01);tuG.add(anG);const ad=new T.CylinderGeometry(.052,.04,.016,40);ad.rotateX(Math.PI/2);mk('tube',ad,{c:0xcfd4d8,m:.95,r:.2},anG);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;mk('tube',new T.BoxGeometry(.008,.04,.018),{c:0x6b737a,m:.9},anG,V(Math.cos(a)*.03,Math.sin(a)*.03,0),{z:a})}
+ const stem=new T.CylinderGeometry(.012,.012,.12,12);stem.rotateX(Math.PI/2);mk('tube',stem,{c:0x8f969c,m:.9},tuG,V(0,-.005,-.08));
+ mk('tube',new T.BoxGeometry(.035,.02,.025),{c:0x444c55,m:.8},tuG,V(0,-.045,.06));
+ const fsp=mk('tube',new T.SphereGeometry(.009,12,12),{c:0xffffff,e:0x7fe3ff,ei:0},tuG,V(0,FY-.66,0));
+ const hvc=new T.TubeGeometry(new T.CatmullRomCurve3([V(0,.08,.12),V(-.25,.12,.12),V(-.5,-.15,.05),V(-.58,-.40,.05)]),24,.012,8,false);mk('generator',hvc,{c:0x15191d,r:.7},tuG);
+ anchor('tube',tuG,V(0,.1,.18));
+ // collimator, bowtie
+ const coG=grp(rot,V(0,.535,0),V(0,.25,.3));
+ [-1,1].forEach(s=>mk('collimator',new T.BoxGeometry(.18,.02,.06),{c:0x3a4148,m:.7,r:.4},coG,V(0,0,s*.05)));
+ [-1,1].forEach(s=>mk('collimator',new T.BoxGeometry(.03,.02,.04),{c:0x3a4148,m:.7},coG,V(s*.08,0,0)));
+ mk('collimator',new T.BoxGeometry(.2,.006,.17),{c:0x8b949c,m:.5,op:.5},coG,V(0,.016,0));anchor('collimator',coG,V(.1,0,.08));
+ const btG=grp(rot,V(0,.5,0),V(0,.12,.5));
+ const bs=new T.Shape();bs.moveTo(-.075,-.006);bs.lineTo(.075,-.006);bs.lineTo(.075,.03);bs.quadraticCurveTo(0,-.03,-.075,.03);bs.closePath();
+ const bg=new T.ExtrudeGeometry(bs,{depth:.07,bevelEnabled:false,curveSegments:24});bg.translate(0,0,-.035);mk('bowtie',bg,{c:0xe9dfc4,r:.6,op:.9},btG);anchor('bowtie',btG,V(-.08,0,.04));
+ // beam
+ const bmG=grp(rot);const fan=new T.Shape(),RD=1.07,GA=26*D2R;fan.moveTo(0,0);for(let i=0;i<=40;i++){const a=-GA+2*GA*i/40;fan.lineTo(RD*Math.sin(a)*.985,-RD*Math.cos(a)*.985)}fan.closePath();
+ const fg=new T.ExtrudeGeometry(fan,{depth:.04,bevelEnabled:false});fg.translate(0,FY,-.02);
+ const beamM=new T.MeshBasicMaterial({color:0x3cc6ee,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});const beam=new T.Mesh(fg,beamM);beam.userData.comp='beam';bmG.add(beam);meshes.push(beam);C.beam.mats.push(beamM);beamM.userData.nohl=1;anchor('beam',bmG,V(.0,-.05,.02));
+ const iso=new T.Mesh(new T.SphereGeometry(.008,10,10),new T.MeshBasicMaterial({color:0xffd166}));scene.add(iso);
+ // detector
+ const deG=grp(rot,V(0,0,0),V(0,-.3,0)),asG=grp(rot,V(0,0,0),V(0,-.12,.38)),daG=grp(rot,V(0,0,0),V(0,-.5,-.1));
+ const NM=44,scints=[];const mgeo=new T.BoxGeometry(.0205,.022,.09),sgeo=new T.BoxGeometry(.0205,.006,.09),pgeo=new T.BoxGeometry(.0012,.03,.09);
+ for(let m=0;m<NM;m++){const a=-GA+(m+.5)*2*GA/NM,px=RD*Math.sin(a),py=FY-RD*Math.cos(a);mk('detector',mgeo,{c:0x2b3138,m:.4},deG,V(px+.011*Math.sin(a),py-.011*Math.cos(a),0),{z:a});
+  scints.push(mk('detector',sgeo,{c:0x7fd6a8,e:0x3cff9a,ei:0,r:.4},deG,V(px-.003*Math.sin(a),py+.003*Math.cos(a),0),{z:a}))}
+ for(let m=0;m<=NM;m++){const a=-GA+m*2*GA/NM,r=RD-.016;mk('antiscatter',pgeo,{c:0xb8bfc5,m:.9,r:.3},asG,V(r*Math.sin(a),FY-r*Math.cos(a),0),{z:a})}
+ for(let b=0;b<8;b++){const a=-GA+(b+.5)*2*GA/8,r=RD+.05;const brd=mk('das',new T.BoxGeometry(.115,.008,.085),{c:0x1d6b3c,r:.6},daG,V(r*Math.sin(a),FY-r*Math.cos(a),0),{z:a});
+  [-1,1].forEach(s=>{const ch=new T.Mesh(new T.BoxGeometry(.025,.008,.025),C.das.mats[0]);ch.position.set(s*.03,-.008,0);ch.userData.comp='das';brd.add(ch);meshes.push(ch)})}
+ anchor('detector',deG,V(.12,FY-RD-.02,.05));anchor('antiscatter',asG,V(-.2,FY-RD+.03,.05));anchor('das',daG,V(.3,FY-RD-.02,-.04));
+ // generator, cooling
+ const geG=grp(rot,V(-.62,.2,-.06),V(-.4,0,.25));mk('generator',new T.BoxGeometry(.2,.26,.2),{c:0x5a6b7a,m:.5,r:.45},geG);mk('generator',new T.BoxGeometry(.16,.05,.02),{c:0xffc04d,e:0x553300,ei:.4},geG,V(0,.06,.105));anchor('generator',geG,V(0,.14,.1));
+ const clG=grp(rot,V(.6,.24,-.06),V(.4,0,.25));mk('cooling',new T.BoxGeometry(.17,.2,.18),{c:0x3e4b58,m:.5},clG);for(let i=0;i<8;i++)mk('cooling',new T.BoxGeometry(.19,.004,.2),{c:0x9aa4ad,m:.8},clG,V(0,-.09+i*.026,0));
+ const fanG=new T.CylinderGeometry(.06,.06,.012,24);fanG.rotateX(Math.PI/2);const fanM=mk('cooling',fanG,{c:0x222a31,m:.4},clG,V(0,0,.1));anchor('cooling',clG,V(0,.12,.1));
+ // table & patient
+ const tabFix=grp(scene,V(0,0,0),null);
+ mk('table',new T.BoxGeometry(.55,.08,.9),{c:0xdfe4e8,r:.5},tabFix,V(0,-1.0,1.75));mk('table',new T.BoxGeometry(.32,.62,.38),{c:0xe8ecef,r:.45},tabFix,V(0,-.66,1.75));mk('table',new T.BoxGeometry(.46,.06,1.3),{c:0xe8ecef,r:.45},tabFix,V(0,-.215,1.7));
+ const move=grp(scene);const cr=new T.BoxGeometry(.42,.035,2.15);mk('table',cr,{c:0x2a2f34,r:.35,m:.2},move,V(0,-.165,1.02));anchor('table',tabFix,V(.25,-.25,1.9));
+ const ptG=grp(move,V(0,0,0),V(0,.55,0));const SK={c:0xe2b08f,op:.33,r:.6};
+ const tor=new T.CylinderGeometry(1,1,.62,48);tor.rotateX(Math.PI/2);tor.scale(.17,.11,1);const skin=[];skin.push(mk('patient',tor,SK,ptG,V(0,-.035,.65)));
+ const hd=new T.SphereGeometry(.095,32,24);skin.push(mk('patient',hd,SK,ptG,V(0,-.03,.2)));const nk=new T.CylinderGeometry(.045,.05,.1,20);nk.rotateX(Math.PI/2);skin.push(mk('patient',nk,SK,ptG,V(0,-.035,.31)));
+ [-1,1].forEach(s=>{const lg=new T.CylinderGeometry(.07,.055,.85,20);lg.rotateX(Math.PI/2);skin.push(mk('patient',lg,SK,ptG,V(s*.085,-.075,1.38)));const ar=new T.CylinderGeometry(.04,.035,.5,16);ar.rotateX(Math.PI/2);skin.push(mk('patient',ar,SK,ptG,V(s*.14,-.04,.08)))});
+ const ORG=(k,g,c,p,s)=>{const m=mk('patient',g,{c,r:.5},ptG,p);if(s)m.scale.set(...s);return m};
+ [-1,1].forEach(s=>ORG('patient',new T.SphereGeometry(1,24,18),0xe58f9a,V(s*.08,.005,.6),[.065,.075,.15]));
+ ORG('patient',new T.SphereGeometry(1,20,16),0xb3202e,V(-.015,-.01,.67),[.05,.055,.06]);ORG('patient',new T.SphereGeometry(1,20,16),0x7a2e24,V(-.05,-.015,.86),[.1,.06,.08]);
+ for(let i=0;i<16;i++){const v=new T.CylinderGeometry(.022,.022,.03,12);v.rotateX(Math.PI/2);ORG('patient',v,0xf2eee0,V(0,-.085,.36+i*.04))}
+ for(let i=0;i<8;i++){const rb=new T.TorusGeometry(1,.06,6,40);ORG('patient',rb,0xf2eee0,V(0,-.03,.44+i*.045),[.15,.1,.1])}
+ const aoG=new T.CylinderGeometry(.012,.012,.5,12);aoG.rotateX(Math.PI/2);ORG('patient',aoG,0xd3303a,V(.025,-.055,.68));
+ anchor('patient',ptG,V(.17,.08,.7));
+ // helix trace
+ const HMAX=6000,hpos=new Float32Array(HMAX*3),hgeo2=new T.BufferGeometry();hgeo2.setAttribute('position',new T.BufferAttribute(hpos,3));hgeo2.setDrawRange(0,0);
+ const helix=new T.Line(hgeo2,new T.LineBasicMaterial({color:0xff9a52}));move.add(helix);let hn=0;
+ // labels
+ const lw={};CKEYS.forEach(k=>{if(!C[k].anchor)return;const d=document.createElement('div');d.className='lbl';d.textContent=COMP[k].n;d.onclick=()=>select3D(k,false);wrap.append(d);lw[k]=d});
+ // state
+ let sel=null,op=.18,exv=0,mode='off',speed=.5,ang=0,zt=0,phase=0,axT=0,lastT=0;
+ const ACC=new T.Color(0x3cc6ee);
+ select3D=(k,fly)=>{if(sel)C[sel].mats.forEach(m=>{if(m.userData.nohl)return;m.emissive.copy(m.userData.e0);m.emissiveIntensity=m.userData.ei0});sel=k;C[k].mats.forEach(m=>{if(m.userData.nohl)return;m.emissive.copy(ACC);m.emissiveIntensity=.45});
+  Object.entries(lw).forEach(([kk,d])=>d.classList.toggle('sel',kk===k));showInfo(k);if(k==='laser'&&!$('#s-lz').checked){$('#s-lz').checked=true;lzG.visible=true}if(k==='beam'&&mode==='off')setMode('axial');
+  if(fly&&C[k].anchor){const p=new T.Vector3();C[k].anchor.getWorldPosition(p);flyTo(cam.position.clone().sub(ctl.target).setLength(Math.max(1.2,Math.min(2.4,cam.position.distanceTo(ctl.target)))).add(p),p)}};
+ function setOp(v){op=v;housingMeshes.forEach(m=>{m.material.opacity=v;m.material.transparent=v<.99;m.material.depthWrite=v>=.99;m.visible=v>.02})}
+ setOp(op);
+ function setSkin(see){skin.forEach(m=>{m.material.opacity=see?.33:1;m.material.transparent=see;m.material.depthWrite=!see})}
+ let fly=null;function flyTo(p,t){fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:p,t1:t,s:performance.now()}}
+ const CAMS={over:[V(2.7,1.25,3.3),V(0,-.1,.35)],front:[V(0,.05,3.4),V(0,0,0)],side:[V(3.6,.25,.4),V(0,-.1,.4)],top:[V(.01,4.2,.6),V(0,0,.6)],inside:[V(.05,.12,.55),V(0,-.25,-.3)]};
+ $('#s-cam').onchange=e=>{const c=CAMS[e.target.value];flyTo(c[0],c[1])};
+ $('#s-op').oninput=e=>setOp(+e.target.value);$('#s-ex').oninput=e=>{exv=+e.target.value};$('#s-sp').oninput=e=>{speed=+e.target.value};
+ $('#s-lb').onchange=e=>Object.values(lw).forEach(d=>d.style.display=e.target.checked?'':'none');$('#s-sk').onchange=e=>setSkin(e.target.checked);$('#s-lz').onchange=e=>{lzG.visible=e.target.checked};
+ function setMode(m){mode=m;document.querySelectorAll('[data-scan]').forEach(b=>b.classList.toggle('on',b.dataset.scan===m));if(m!=='off'){zt=-.25;hn=0;hgeo2.setDrawRange(0,0);roS.fill(0);axT=0}}
+ document.querySelectorAll('[data-scan]').forEach(b=>b.onclick=()=>setMode(b.dataset.scan));setMode('off');
+ // picking
+ const ray=new T.Raycaster(),mv=new T.Vector2();let down=null;
+ R.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+ R.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=R.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+  const hits=ray.intersectObjects(meshes,false).filter(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}const m=h.object.material;return !(m.transparent&&m.opacity<.3&&h.object.userData.comp==='housing')&&h.object.userData.comp!=='beam'});if(hits.length)select3D(hits[0].object.userData.comp,false)});
+ // readout
+ const roP=$('#ro-p'),roSc=$('#ro-s'),roX=roSc.getContext('2d'),roS=new Float32Array(360*128),roImg=roX.createImageData(360,128);let lastCol=-1;
+ function readout(){const th=ang,col=((Math.round(th/D2R)%360)+360)%360,pr=new Float32Array(128);const on=mode!=='off'&&beam.visible;
+  if(on)for(let i=0;i<128;i++)pr[i]=proj(BODY,th,(-1+(i+.5)*2/128)*1.33);
+  if(on&&col!==lastCol){let c=lastCol<0?col:lastCol;let guard=0;do{c=(c+1)%360;for(let i=0;i<128;i++)roS[(127-i)*360+c]=pr[i];}while(c!==col&&++guard<40)}lastCol=col;
+  for(let i=0;i<360*128;i++){const g=Math.min(255,roS[i]/7*255);roImg.data[i*4]=g*.85;roImg.data[i*4+1]=g;roImg.data[i*4+2]=g;roImg.data[i*4+3]=255}roX.putImageData(roImg,0,0);if(on){roX.fillStyle='#3cc6ee';roX.fillRect(col,0,1.5,128)}
+  const{x,W,H}=setup(roP);x.fillStyle='#0b1116';x.fillRect(0,0,W,H);if(on){x.beginPath();for(let i=0;i<128;i++){const X=i/127*W,Y=H-4-pr[i]/7*(H-10);i?x.lineTo(X,Y):x.moveTo(X,Y)}x.strokeStyle='#ff7a52';x.lineWidth=1.8;x.stroke()}else{x.fillStyle='#93a4ae';x.font='12px Inter';x.fillText('Beam off — press Axial or Helical',8,H/2+4)}}
+ // loop
+ let vis=true;new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(wrap);
+ function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}new ResizeObserver(size).observe(wrap);size();
+ const tmp=new T.Vector3(),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;let roT=0;
+ function loop(ts){requestAnimationFrame(loop);if(!vis)return;const dt=Math.min(.05,(ts-lastT)/1000||0);lastT=ts;
+  if(fly){const f=Math.min(1,(ts-fly.s)/900),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0,fly.t1,e);if(f>=1)fly=null}
+  ex.forEach(o=>o.o.position.copy(o.b).addScaledVector(o.off,exv));
+  const NT=.04;let beamOn=false;
+  if(mode!=='off'){const w=2*Math.PI*speed;anG.rotation.z+=dt*60;fanM.rotation.z+=dt*20;
+   if(mode==='helical'){ang+=w*dt;zt-=PITCH.v*NT*speed*dt;beamOn=true;if(zt<-1.05){zt=-.25;hn=0}}
+   else{axT+=dt;const per=1/speed;if(phase===0){ang+=w*dt;beamOn=true;if(axT>=per){phase=1;axT=0}}else{zt-=NT/.35*dt;if(axT>=.35){phase=0;axT=0;if(zt<-1.05)zt=-.25}}}
+   if(beamOn&&hn<HMAX){const r=.27;hpos[hn*3]=-r*Math.sin(ang);hpos[hn*3+1]=r*Math.cos(ang);hpos[hn*3+2]=-zt;hn++;hgeo2.setDrawRange(0,hn);hgeo2.attributes.position.needsUpdate=true}}
+  else{anG.rotation.z+=dt*3}
+  rot.rotation.z=ang;move.position.z=zt;beam.visible=beamOn;helix.visible=mode==='helical';fsp.material.emissiveIntensity=beamOn?3:0;scints.forEach((s,i)=>s.material.emissiveIntensity=beamOn?.5+.4*Math.sin(ts/90+i):0);
+  ctl.update();R.render(scene,cam);
+  if(ts-roT>60){roT=ts;readout()}
+  const r=R.domElement.getBoundingClientRect();if($('#s-lb').checked)for(const[k,d]of Object.entries(lw)){C[k].anchor.getWorldPosition(tmp);let hid=(k==='laser'&&!lzG.visible)||(k==='beam'&&!beamOn)||(k==='housing'&&op<.05);tmp.project(cam);if(tmp.z>1||hid){d.style.display='none';continue}d.style.display='';d.style.transform=`translate(${(tmp.x+1)/2*r.width}px,${(1-tmp.y)/2*r.height}px) translate(-50%,-130%)`}}
+ requestAnimationFrame(loop);
+}
+
+/* ---------- boot ---------- */
+setPitch(1);
+rcRun(false);huDraw();fsDraw();flDraw();drawBLp();
+try{init3D()}catch(err){console.error(err);const m=$('#v3dmsg');if(m)m.textContent='3D view failed to start: '+err.message}
+showInfo('tube');
+if(window.renderMathInElement)renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code','canvas'],throwOnError:false});
+}
+</script>
+</body>
+</html>
